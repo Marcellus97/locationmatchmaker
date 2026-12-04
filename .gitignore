@@ -3,4 +3,4 @@ static/data/bronze
 d3-viz/node_modules
 .vscode
 .DS_Store
-*.DS_Store
+\*.DS_Store
