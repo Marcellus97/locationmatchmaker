@@ -456,6 +456,21 @@ body {
 .county {
   transition: fill .3s ease, stroke .3s ease;
   cursor: pointer;
+  pointer-events: fill;
+}
+
+.county,
+.states path {
+  vector-effect: non-scaling-stroke;
+}
+
+.states {
+  pointer-events: none;
+}
+
+.close-zoom .county,
+.close-zoom .states path {
+  stroke-width: 1px;
 }
 
 .county-blank {

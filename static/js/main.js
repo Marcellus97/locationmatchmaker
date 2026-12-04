@@ -114,6 +114,8 @@ var margin = 20;
 var width = 1200;
 var height = 800;
 var path = d3.geoPath();
+const closeZoomThreshold = 8;
+const maximumMapZoom = 4096;
 
 /* ───────── Gradient for ranks 1‥10 ───────── */
 const rankColor = d3
@@ -136,25 +138,24 @@ function ready(values) {
   var countryStates = values[0];
   createMap(countryStates);
   updateStateHighlights();
+  const [left, top, right, bottom] = countryStates.bbox;
   /* ------------------------------------------------------------- *
    * Zoom + pan                                                    *
    * ------------------------------------------------------------- */
   mapZoom = d3
     .zoom()
-    .scaleExtent([1, 8]) // 1× … 8×
+    .extent(mapViewport)
+    .scaleExtent([1, maximumMapZoom])
     .translateExtent([
-      [0, 0],
-      [width, height],
+      [Math.min(0, left), Math.min(0, top)],
+      [Math.max(width, right), Math.max(height, bottom)],
     ]) // stay inside canvas
     .on("zoom", zoomed);
 
   svg
     .call(mapZoom) // wheel / pinch / dbl‑click
     .on("dblclick.zoom", null); // disable dbl‑click to zoom
-  new ResizeObserver(() => {
-    updateCountyHighlightWidth();
-    updateCityMarkers();
-  }).observe(svg.node());
+  new ResizeObserver(updateCityMarkers).observe(svg.node());
   loadCities();
   d3.select("#zoomIn").on("click", () =>
     svg.transition().call(mapZoom.scaleBy, 1.4)
@@ -172,14 +173,20 @@ function ready(values) {
     // apply it to our map‑layer
     gMap.attr("transform", t);
 
-    // adjust all stroke widths so they stay 1–2px on screen
-    gMap.selectAll(".county, .states path").attr("stroke-width", function () {
-      const base = +this.dataset.baseStrokeWidth || 1;
-      return base / t.k;
-    });
+    gMap.classed("close-zoom", t.k >= closeZoomThreshold);
     updateCountyHighlightWidth();
     updateCityMarkers();
   }
+}
+
+function mapViewport() {
+  const node = svg.node();
+  const rect = node.getBoundingClientRect();
+  const matrix = node.getScreenCTM();
+  return [
+    [(rect.left - matrix.e) / matrix.a, (rect.top - matrix.f) / matrix.d],
+    [(rect.right - matrix.e) / matrix.a, (rect.bottom - matrix.f) / matrix.d],
+  ];
 }
 
 function loadCities() {
@@ -248,14 +255,16 @@ function zoomToCounty(countyId) {
   if (!county) return;
 
   const bounds = county.getBBox();
+  if (!bounds.width && !bounds.height) return;
+  const viewport = mapViewport();
+  const [[left, top], [right, bottom]] = viewport;
   const [minScale, maxScale] = mapZoom.scaleExtent();
-  const fitScale = 0.6 / Math.max(bounds.width / width, bounds.height / height);
+  const fitScale = 0.5 * Math.min((right - left) / bounds.width, (bottom - top) / bounds.height);
   const scale = Math.max(minScale, Math.min(maxScale, fitScale));
   const transform = d3.zoomIdentity
-    .translate(width / 2, height / 2)
+    .translate((left + right) / 2, (top + bottom) / 2)
     .scale(scale)
     .translate(-bounds.x - bounds.width / 2, -bounds.y - bounds.height / 2);
-  const viewport = mapZoom.extent().call(svg.node());
   const target = mapZoom.constrain()(transform, viewport, mapZoom.translateExtent());
 
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -409,7 +418,6 @@ function highlightMapCounties(ranks) {
       countySvg.setAttribute("fill", fillCol + "");
       countySvg.classList.remove("county-blank");
       countySvg.classList.add("county-top10");
-      countySvg.dataset.baseStrokeWidth = 2;
       if (highlightedCounty === countySvg) updateCountyHighlightWidth();
     }, delay);
   });
@@ -421,7 +429,7 @@ function resetMapCounties() {
     countySvg.setAttribute("fill", "white");
     countySvg.setAttribute("stroke", "#ddd");
     countySvg.setAttribute("stroke-width", "1");
-    delete countySvg.dataset.baseStrokeWidth;
+    if (highlightedCounty === countySvg) updateCountyHighlightWidth();
   });
 }
 
@@ -480,10 +488,8 @@ function highlightCountyBorder(countyId) {
 
 function updateCountyHighlightWidth() {
   if (!highlightedCounty) return;
-  const matrix = highlightedCounty.getScreenCTM();
-  const scale = Math.hypot(matrix.a, matrix.b);
   const countyStroke = parseFloat(getComputedStyle(highlightedCounty).strokeWidth);
-  countyHighlight.attr("stroke-width", countyStroke * scale + 1);
+  countyHighlight.attr("stroke-width", countyStroke + 1);
 }
 
 function hoverCounty(countyId) {
