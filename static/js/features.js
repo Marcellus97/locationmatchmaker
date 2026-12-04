@@ -1,122 +1,130 @@
-export function updateSliderValue(id) {
-  const slider = document.getElementById(id);
-  const display = document.getElementById(id + "-value");
-  if (slider && display) {
-    display.textContent = slider.value;
-  } else {
-    console.error(`Element with id "${id}" or "${id}-value" not found.`);
-  }
-}
+const featuredPreferences = {
+  monthlyHousing: "Housing cost",
+  averageTemperatureF: "Average temperature",
+  accessToParks: "Access to parks",
+  broadbandAccess: "Broadband access",
+};
 
-export function feature(featureParameters) {
-  const {
-    name,
-    category,
-    min,
-    max,
-    step,
-    // value,
-    id,
-    dataFrameKey
-  } = featureParameters;
-  // if ()
-  const value = (max - min) / 2;
+const importancePresets = { Low: 25, Medium: 50, High: 100 };
+const percentagePreferences = new Set(["accessToParks", "accessToExerciseOpportunities", "broadbandAccess", "homeownership"]);
 
-  const weightId = id + "-weight";
-  const valueId = id + "-value";
-  const weightValueId = weightId + "-value";
-  let html =`
-  <div class="slider-group d-none">
-      <div class="slider-container">
-        <div class="fw-bold fs-5 mb-2">${category}</div>
-        <label class="d-inline" for="${id}"
-          >${name}
-          <input
-            class="d-inline featureSlider"
-            type="range"
-            id="${id}"
-            name="${id}"
-            min="${min}"
-            max="${max}"
-            step="${step}"
-            value="${value}"
-            oninput="updateSliderValue('${id}')"
-            dataFrameKey="${dataFrameKey}"
-          />
-        </label>
-        <span class="value-display" id="${valueId}">${value}</span>
-      </div>`;
-
-      // these should not have slider weights. Probably can change the input type...
-      if (id === "numAdults" || id === "numChildren") {
-        return html + "</div>";
-      }
-
-      html += `
-      <div class="slider-container">
-        <label for="${weightId}">Weight</label>
-        <input
-          class="d-inline featureWeightSlider"
-          type="range"
-          id="${weightId}"
-          name="${weightId}"
-          min="0"
-          max="100"
-          step="1"
-          value="5"
-          oninput="updateSliderValue('${weightId}')"
-          dataFrameKey="${dataFrameKey}_weight"
-        />
-        <span class="value-display" id="${weightValueId}">5</span>
-      </div>
-    </div>
-    `;
-    return html;
-}
-
-export function getCurrentDisplayedFeatureSliders() {
-  Object.values(featuresObjects()).filter(feature => {
-    document.querySelector('div:not(.d-none) input[name="numAdults"])');
-  })
-  
-
-}
-
-export function generateFeatureCheckboxes() {
-  const features = featuresArray();
-
-  let html = "";
-
-  features.forEach((feature) => {
-    html += `
-      <div class="form-check">
-        <input class="form-check-input" type="checkbox" id="${feature.id}Checkbox" featureId=${feature.id}>
-        <label class="form-check-label" for="${feature.id}Checkbox">
-          ${feature.name}
-        </label>
-      </div>
-    `;
+export function initializePreferences(picker, container) {
+  const features = featuresObjects();
+  const categories = new Map();
+  Object.values(features).forEach((feature) => {
+    if (!categories.has(feature.category)) categories.set(feature.category, []);
+    categories.get(feature.category).push(feature);
   });
 
-  return html;
-}
+  const featureButton = (id, label) =>
+    `<button class="feature-option" type="button" data-feature="${id}" aria-pressed="false">${label}</button>`;
 
-export function addFeature(featureObject) {
-  let existingFeature = document.getElementById(feature.id);
-  if (existingFeature) {
-    return;
+  picker.innerHTML = `
+    <div class="selection-chips">${Object.entries(featuredPreferences)
+      .map(([id, label]) => featureButton(id, label)).join("")}</div>
+    <details class="sidebar-disclosure">
+      <summary>Browse all features</summary>
+      <div class="feature-catalog">${Array.from(categories, ([category, options]) => `
+        <section>
+          <h3>${category}</h3>
+          <div class="selection-chips">${options
+            .map(({ id, name }) => featureButton(id, featuredPreferences[id] ?? name)).join("")}</div>
+        </section>`).join("")}</div>
+    </details>`;
+
+  function setSelected(id, selected) {
+    let card = container.querySelector(`[data-preference="${id}"]`);
+    if (selected && !card) {
+      container.insertAdjacentHTML("beforeend", preferenceCard(features[id]));
+      card = container.lastElementChild;
+    }
+    card.hidden = !selected;
+    card.disabled = !selected;
+    picker.querySelectorAll(`[data-feature="${id}"]`).forEach((button) => {
+      button.setAttribute("aria-pressed", String(selected));
+    });
+    return card;
   }
 
-  let featureHtml = feature(featureObject);
-  document.getElementById("featuresContainer").innerHTML += featureHtml;
+  picker.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-feature]");
+    if (!button) return;
+    const selected = button.getAttribute("aria-pressed") === "false";
+    const card = setSelected(button.dataset.feature, selected);
+    const catalog = button.closest("details");
+    if (selected && catalog) {
+      catalog.open = false;
+      card.querySelector("input").focus();
+    }
+  });
+
+  container.addEventListener("click", (event) => {
+    const remove = event.target.closest("[data-remove-feature]");
+    if (remove) {
+      const id = remove.dataset.removeFeature;
+      setSelected(id, false);
+      const option = Array.from(picker.querySelectorAll(`[data-feature="${id}"]`))
+        .find((button) => button.getClientRects().length);
+      (option ?? picker.querySelector("summary")).focus();
+    }
+
+    const preset = event.target.closest("[data-importance]");
+    if (preset) {
+      const input = preset.closest("fieldset").querySelector(".importance-input");
+      input.value = preset.dataset.importance;
+      updateImportancePresets(input);
+    }
+  });
+
+  container.addEventListener("input", (event) => {
+    if (event.target.matches(".importance-input")) updateImportancePresets(event.target);
+  });
 }
 
-export function getFeatureIds() {
-  return Object.keys(smallFeatures());
+function updateImportancePresets(input) {
+  input.closest("fieldset").querySelectorAll("[data-importance]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.importance === input.value));
+  });
 }
 
-export function getFeatureweightIds() {
-  return getFeatureIds().map((key) => key + "-weight");
+function preferenceCard({ id, name, min, max, step, dataFrameKey }) {
+  const label = featuredPreferences[id] ?? name;
+  const household = id === "numAdults" || id === "numChildren";
+  const defaultValue = Number((min + Math.floor((max - min) / step / 2) * step).toFixed(8));
+  const valueScale = percentagePreferences.has(id) ? 100 : 1;
+  const displayValue = (value) => Number((value * valueScale).toFixed(8));
+  const valueLabels = {
+    monthlyHousing: "Preferred monthly cost (USD)",
+    averageTemperatureF: "Preferred annual average (°F)",
+    accessToParks: "Preferred parks access (%)",
+    broadbandAccess: "Preferred broadband access (%)",
+    homeownership: "Preferred homeownership (%)",
+  };
+  const valueLabel = valueLabels[id] ?? (household ? "Household count" : valueScale === 100 ? "Preferred value (%)" : "Preferred value");
+
+  return `<fieldset class="preference-card" data-preference="${id}" aria-labelledby="${id}-title">
+    <div class="preference-card-heading">
+      <h3 id="${id}-title">${label}</h3>
+      <button type="button" class="btn-close" data-remove-feature="${id}" aria-label="Remove ${label}"></button>
+    </div>
+    <label for="${id}">${valueLabel}</label>
+    <input class="form-control form-control-sm" type="number" id="${id}" name="${dataFrameKey}"
+      min="${displayValue(min)}" max="${displayValue(max)}" step="${displayValue(step)}"
+      value="${displayValue(defaultValue)}" data-value-scale="${valueScale}" required>
+    ${household ? "" : `
+      <div class="importance-controls">
+        <label for="${id}-weight">Importance</label>
+        <div class="importance-row">
+          <div class="importance-presets" role="group" aria-label="Importance presets">
+            ${Object.entries(importancePresets).map(([preset, value]) => `
+              <button type="button" data-importance="${value}" aria-pressed="${value === 50}">${preset}</button>`).join("")}
+          </div>
+          <input class="form-control form-control-sm importance-input" type="number" id="${id}-weight"
+            name="${dataFrameKey}_weight" min="0" max="100" step="1" value="50" required
+            aria-describedby="importanceHelp">
+        </div>
+      </div>`}
+  </fieldset>`;
 }
 
 export function featuresObjects() {
@@ -330,7 +338,7 @@ export function featuresObjects() {
     },
     airPollutionParticulateMatter: {
       id: "airPollutionParticulateMatter",
-      name: "Air Pollution Particulate Matter (PPM)",
+      name: "Fine particulate matter (µg/m³)",
       category: "Weather",
       min: 0,
       max: 40,
@@ -357,7 +365,7 @@ export function featuresObjects() {
     },
     trafficVolume: {
       id: "trafficVolume",
-      name: "Traffic Volume (People per minute)",
+      name: "Traffic volume per meter of roadway",
       category: "Other",
       min: 0,
       max: 1800,
@@ -518,10 +526,4 @@ export function featuresObjects() {
       dataFrameKey: "NatWalkInd"
     }
   };
-}
-
-
-
-export function featuresArray() {
-  return Object.values(featuresObjects());
 }

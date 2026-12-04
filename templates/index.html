@@ -4,16 +4,6 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Location MatchMaker</title>
-    <!--  ✦  Choices.js  CSS + JS (CDN)  ✦  -->
-    <link
-      href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css"
-      rel="stylesheet"
-    />
-    <script
-      src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"
-      defer
-    ></script>
-
     <!-- Bootstrap CSS  -->
     <!-- <link rel="stylesheet" href="/static/css/bootstrap.min.css" /> -->
     <link rel="stylesheet" href="/static/css/bootstrap.css" />
@@ -36,62 +26,42 @@
   </head>
   <body>
     <aside class="left-section">
-      <header class="search-intro">
-        <h1>Location MatchMaker</h1>
-        <p>Choose <strong>Edit Features</strong> to add what matters to you. Set a preferred value and weight for each feature, then select <strong>Get Results</strong> to rank U.S. counties.</p>
-        <p class="weight-guide"><strong>Weight runs from 0 to 100.</strong> Use 0 for least important and 100 for most important.</p>
-      </header>
+      <div class="sidebar-content">
+        <header class="search-intro">
+          <h1>Location MatchMaker</h1>
+          <p>Rank U.S. counties by what matters to you.</p>
+        </header>
 
-      <button
-        class="btn btn-outline-primary edit-features-button"
-        type="button"
-        data-bs-toggle="offcanvas"
-        data-bs-target="#offcanvasRight"
-        aria-controls="offcanvasRight"
-      >
-        Edit Features
-      </button>
+        <form id="preferencesForm">
+          <section class="preference-section" aria-labelledby="featuresHeading">
+            <h2 id="featuresHeading">Add preferences</h2>
+            <div id="featurePicker"></div>
+            <p id="importanceHelp" class="preference-help">Set a target value, then choose how much it counts. Importance runs from 0 (least) to 100 (most).</p>
+            <div id="featuresContainer"></div>
+          </section>
 
-      <div
-        class="offcanvas offcanvas-end"
-        tabindex="-1"
-        id="offcanvasRight"
-        aria-labelledby="offcanvasRightLabel"
-      >
-        <div class="offcanvas-header">
-          <h5 class="offcanvas-title" id="offcanvasRightLabel">
-            Select Your Features
-          </h5>
-          <button
-            type="button"
-            class="btn-close"
-            data-bs-dismiss="offcanvas"
-            aria-label="Close"
-          ></button>
-        </div>
+          <section class="preference-section" aria-labelledby="statesHeading">
+            <h2 id="statesHeading">Search area</h2>
+            <div id="selectedStates" class="selection-chips"></div>
+            <details class="sidebar-disclosure">
+              <summary>Choose states</summary>
+              <label class="visually-hidden" for="stateSearch">Find a state</label>
+              <input id="stateSearch" class="form-control form-control-sm" type="search" placeholder="Find a state">
+              <div id="stateOptions" class="state-options"></div>
+              <p id="noMatchingStates" class="preference-help" hidden>No matching states.</p>
+            </details>
+          </section>
+        </form>
 
-        
-        <div id="checkbox-container" class="offcanvas-body">
-          <!-- -->
-          <label for="stateDropdown" class="form-label fw-bold mb-1">
-            Choose state(s)
-          </label>
-          <select id="stateDropdown" class="form-select" multiple></select>
-
-        </div>
+        <section id="top10" aria-labelledby="top10Heading" hidden>
+          <h2 id="top10Heading">Top 10 counties</h2>
+          <ul id="top10List"></ul>
+        </section>
       </div>
 
-      <div id="featuresContainer"><!-- --></div>
-
-      
-      <button class="btn btn-primary" id="resultsButton">Get Results</button>
-
-
-      <div id="top10">
-        <h2>Top 10 counties</h2>
-        <ul id="top10List">
-          <!-- -->
-        </ul>
+      <div class="sidebar-footer">
+        <p id="rankingStatus" class="preference-help" role="status" hidden></p>
+        <button class="btn btn-primary" id="resultsButton" type="submit" form="preferencesForm">Get Results</button>
       </div>
     </aside>
 

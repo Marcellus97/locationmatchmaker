@@ -1,12 +1,6 @@
 import { getStates } from "./states.js";
-import {
-  updateSliderValue,
-  addFeature,
-  feature,
-  featuresArray,
-  featuresObjects,
-  generateFeatureCheckboxes,
-} from "./features.js";
+import { initializePreferences } from "./features.js";
+import { formatCountyStats } from "./county-stats.js";
 
 let gMap;
 let mapZoom;
@@ -15,73 +9,67 @@ let highlightedCounty;
 let cityMarkers;
 const countyInfoBox = document.getElementById("countyInfoBox");
 
-window.updateSliderValue = updateSliderValue;
+const selectedStates = new Set();
 
-// keep track of what we have displayed
-let currentDisplayedFeaturesMap = new Map();
-let stateChoices; // will be created later
-// Set initial display values
 window.onload = function () {
   if (countyInfoBox) initializeCountyInfo(countyInfoBox);
 
-  document.getElementById("checkbox-container").innerHTML +=
-    generateFeatureCheckboxes();
-  document.querySelectorAll(".form-check-input").forEach((input) => {
-    input.addEventListener("change", hideShowSlider);
-  });
-
-  // buttonEventListener
-  document
-    .getElementById("resultsButton")
-    .addEventListener("click", getResults);
-
-  featuresArray().forEach((feature) => {
-    addFeature(feature);
-  });
-  // add default feature sliders
-  // defaultFeaturesArray().forEach((feature) => {
-  // check the box and trigger the 'change' event
-  // document.getElementById(`${feature.id}Checkbox`).click();
-  // });
-
-  //default featureIds
-  // let featureIds = defaultFeaturesArray().map((feature) => feature.id);
-  // let prefIds = defaultFeaturesArray().map((feature) => feature.id + "-weight");
-  // const ids = featureIds
-  // .concat(prefIds);
-  // .concat(["housing-price", "housing-price-weight"]);
-  // console.log(ids);
-  // const ids = [
-  // "walkability",
-  // "density",
-  // "warm-weather",
-  // "rain",
-  // "housing-price",
-  // "housing-weight",
-  // "job-prospects",
-  // ];
-  // ids.forEach((id) => updateSliderValue(id));
-  const dropDown = document.getElementById("stateDropdown");
-  let updatedDropDownHtml = "";
-  getStates().forEach((s) => {
-    let value = s == "--- ALL STATES ---" ? "" : s;
-    updatedDropDownHtml += `<option value="${value}">${s}</option>`;
-  });
-  // let dropDown = document.getElementById("stateDropdown");
-  dropDown.innerHTML = updatedDropDownHtml;
-  dropDown.selectedIndex = 0;
-
-  stateChoices = new Choices(dropDown, {
-    removeItemButton: true,
-    searchEnabled: true,
-    searchResultLimit: 50, // all 50 states → nothing trimmed
-    shouldSort: false,
-    placeholder: true,
-    placeholderValue: "Search or scroll…",
-  });
-
-  dropDown.addEventListener("change", () => updateStateHighlights("select"));
+  const form = document.getElementById("preferencesForm");
+  if (!form) return;
+  initializePreferences(
+    document.getElementById("featurePicker"),
+    document.getElementById("featuresContainer")
+  );
+  initializeStatePicker();
+  form.addEventListener("submit", getResults);
 };
+
+function initializeStatePicker() {
+  const options = document.getElementById("stateOptions");
+  const chips = document.getElementById("selectedStates");
+  const search = document.getElementById("stateSearch");
+  const names = new Map(getStates().slice(1).map((state) =>
+    [state, state.toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()).replace(" Of ", " of ")]
+  ));
+  options.innerHTML = Array.from(names, ([state, name]) =>
+    `<label><input type="checkbox" value="${state}"> ${name}</label>`
+  ).join("");
+
+  function renderStates() {
+    chips.innerHTML = selectedStates.size
+      ? Array.from(selectedStates, (state) =>
+          `<button class="state-chip" type="button" data-remove-state="${state}" aria-label="Remove ${names.get(state)}">${names.get(state)} <span aria-hidden="true">×</span></button>`
+        ).join("")
+      : '<span class="all-states">All states</span>';
+    updateStateHighlights("select");
+  }
+
+  options.addEventListener("change", ({ target }) => {
+    if (target.checked) selectedStates.add(target.value);
+    else selectedStates.delete(target.value);
+    renderStates();
+  });
+
+  chips.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-remove-state]");
+    if (!button) return;
+    const state = button.dataset.removeState;
+    selectedStates.delete(state);
+    options.querySelector(`input[value="${state}"]`).checked = false;
+    renderStates();
+    chips.querySelector("button")?.focus();
+    if (!selectedStates.size) chips.nextElementSibling.querySelector("summary").focus();
+  });
+
+  search.addEventListener("input", () => {
+    const term = search.value.trim().toLowerCase();
+    Array.from(options.children).forEach((label) => {
+      label.hidden = !label.textContent.toLowerCase().includes(term);
+    });
+    document.getElementById("noMatchingStates").hidden = Boolean(options.querySelector("label:not([hidden])"));
+  });
+  renderStates();
+}
 
 /*  D3.JS MAP CODE */
 var margin = 20;
@@ -109,6 +97,7 @@ Promise.all([countyStatesPromise]).then(ready);
 function ready(values) {
   var countryStates = values[0];
   createMap(countryStates);
+  updateStateHighlights();
   /* ------------------------------------------------------------- *
    * Zoom + pan                                                    *
    * ------------------------------------------------------------- */
@@ -293,87 +282,64 @@ function createMap(countryStates) {
     .attr("stroke", "black");
 }
 
-const test_data = {
-  num_adults: 2,
-  num_children: 0,
-  "Average Temperature F": 70,
-  "Life Expectancy": 80,
-  Unemployment_Rate: 4.0,
-};
+function getUserInput(form) {
+  const input = { states: Array.from(selectedStates) };
+  const weights = [];
+  for (const [key, rawValue] of new FormData(form)) {
+    const value = Number(rawValue);
+    if (!key.endsWith("_weight")) input[key] = value / Number(form.elements.namedItem(key).dataset.valueScale);
+    else if (value > 0) weights.push([key, value]);
+  }
 
-function getUserInput() {
-  // const input = { ...test_data };
-  let input = {};
-
-  // This handles features
-  document
-    .querySelectorAll("div.slider-group:not(.d-none) input.featureSlider")
-    .forEach((elm) => {
-      let value = parseInt(elm.value);
-      let dataFrameKey = elm.getAttribute("dataFrameKey");
-      input[dataFrameKey] = value;
-    });
-
-  // This handles features weights, and normalizing all values down to floats, making sure it adds to one
-  let weights = {};
-  let total = 0;
-  document
-    .querySelectorAll("div.slider-group:not(.d-none) input.featureWeightSlider")
-    .forEach((elm) => {
-      let value = parseInt(elm.value);
-      if (value === 0) return;
-      let dataFrameKey = elm.getAttribute("dataFrameKey");
-      weights[dataFrameKey] = value;
-      total += value;
-    });
-
-  // divide by total so all the values are floats that add up to 1
-  Object.entries(weights).forEach(([key, value]) => {
-    input[key] = value / total;
+  const totalWeight = d3.sum(weights, ([, weight]) => weight);
+  weights.forEach(([key, weight]) => {
+    input[key] = weight / totalWeight;
   });
-  const states = stateChoices.getValue(true); // ["FLORIDA", "TEXAS"]
-  // if (states.length) {
-  //   input.states = states; // multi-state or single state as a list
-  // } else {
-  //   const allOpt = document.getElementById("stateDropdown").selectedOptions[0];
-  //   const singleState = allOpt ? allOpt.value : ""; // empty string means ALL
-  //   input.states = singleState ? [singleState] : []; // Treat single state as a list
-  // }
-
-  input.states = stateChoices.getValue(true);
-  // input.median_sale_price = +document.getElementById("housing-price").value;
   return input;
 }
 
 let currentTop10Data = [];
 let activeCountyId = null;
 
-function getResults() {
-  console.log("current features");
-  console.log(currentDisplayedFeaturesMap);
-  let userInput = getUserInput();
-  console.log("getting results for user input", userInput);
-
-  const apiPromise = fetch("/api/ranking", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(userInput),
-  }).then((body) => body.json());
-
-  Promise.all([countyStatesPromise, apiPromise]).then(([, { results: ranks }]) => {
+async function getResults(event) {
+  event.preventDefault();
+  const userInput = getUserInput(event.currentTarget);
+  const button = document.getElementById("resultsButton");
+  const status = document.getElementById("rankingStatus");
+  button.disabled = true;
+  status.textContent = "Ranking counties…";
+  status.hidden = false;
+  try {
+    const apiPromise = fetch("/api/ranking", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(userInput),
+    });
+    const [, response] = await Promise.all([countyStatesPromise, apiPromise]);
+    const { results: ranks, error } = await response.json();
+    if (!response.ok) {
+      status.textContent = error ?? "Could not get results. Try again.";
+      return;
+    }
     ranks.forEach((r) => {
       r.fipscode = String(r.fipscode);
     });
 
-    currentTop10Data = ranks; // all the stats
+    currentTop10Data = ranks;
     updateMap();
     updateList(ranks);
     clearCountySelection();
-
-    updateStateHighlights("result");
-  });
+    updateStateHighlights("result", userInput.states);
+    const results = document.getElementById("top10");
+    results.hidden = false;
+    status.hidden = true;
+    results.scrollIntoView({ block: "start" });
+  } catch (error) {
+    console.error("Could not rank counties", error);
+    status.textContent = "Could not get results. Try again.";
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function updateMap() {
@@ -537,66 +503,6 @@ function showCountyStats(countyId) {
   if (!data) return;
   activeCountyId = countyId;
 
-  const ignore = ["fipscode", "COUNTY", "STATE", "rank"];
-
-  // Group data by categories for better organization
-  const categories = {
-    Housing: [],
-    Weather: [],
-    Expenses: [],
-    Amenities: [],
-    "Natural Disasters": [],
-    Other: [],
-  };
-
-  // Sort data into categories
-  Object.entries(data).forEach(([k, v]) => {
-    if (!ignore.includes(k)) {
-      const label = k.replace(/_/g, " ");
-      let category = "Other";
-
-      // Simple categorization based on key names
-      if (
-        k.includes("Housing") ||
-        k.includes("home") ||
-        k.includes("sale") ||
-        k.includes("list")
-      ) {
-        category = "Housing";
-      } else if (
-        k.includes("Temperature") ||
-        k.includes("Precipitation") ||
-        k.includes("Weather")
-      ) {
-        category = "Weather";
-      } else if (
-        k.includes("Monthly") ||
-        k.includes("cost") ||
-        k.includes("price")
-      ) {
-        category = "Expenses";
-      } else if (
-        k.includes("Access") ||
-        k.includes("Food") ||
-        k.includes("Physicians")
-      ) {
-        category = "Amenities";
-      } else if (
-        k.includes("risk") ||
-        k.includes("Risk") ||
-        k.includes("RISK") ||
-        k.includes("RESL")
-      ) {
-        category = "Natural Disasters";
-      }
-
-      categories[category].push({
-        label,
-        value: v,
-      });
-    }
-  });
-
   const { county, state } = getCountyNames(data);
   document.getElementById("countyInfoTitle").textContent = `${county}, ${state}`;
   document.getElementById("countyInfoRank").textContent = data.rank ? `Rank #${data.rank}` : "";
@@ -605,7 +511,7 @@ function showCountyStats(countyId) {
   stats.selectAll("section").remove();
   const sections = stats
     .selectAll("section")
-    .data(Object.entries(categories).filter(([, items]) => items.length))
+    .data(formatCountyStats(data))
     .enter()
     .append("section");
   sections.append("h3").text(([category]) => category);
@@ -618,7 +524,7 @@ function showCountyStats(countyId) {
     .append("div")
     .attr("class", "ci-row");
   rows.append("dt").attr("class", "ci-label").text(({ label }) => label);
-  rows.append("dd").attr("class", "ci-value").text(({ value }) => String(value));
+  rows.append("dd").attr("class", "ci-value").text(({ value }) => value);
 
   document.getElementById("countyInfoMessage").hidden = true;
   document.getElementById("closeCountyInfo").hidden = false;
@@ -628,28 +534,8 @@ function showCountyStats(countyId) {
   highlightCountyBorder(countyId);
 }
 
-function hideShowSlider(event) {
-  // convert to feature id
-  // let featureId = event.target.id.replace("Checkbox", "");
-  let featureId = event.target.getAttribute("featureId");
-  if (this.checked) {
-    currentDisplayedFeaturesMap.set(featureId, featuresObjects()[featureId]);
-    document
-      .querySelector(`.slider-group:has(#${featureId})`)
-      .classList.remove("d-none");
-  } else {
-    currentDisplayedFeaturesMap.delete(featureId);
-    document
-      .querySelector(`.slider-group:has(#${featureId})`)
-      .classList.add("d-none");
-  }
-}
-
-function updateStateHighlights(phase = "select") {
-  /* phase: "select" → blue, "result" → green                         */
-  const selected = new Set(
-    stateChoices.getValue(true).map((s) => s.toUpperCase())
-  );
+function updateStateHighlights(phase = "select", states = selectedStates) {
+  const selected = new Set(states);
 
   /* clear previous highlights */
   d3.selectAll(".state-selected, .state-result")
