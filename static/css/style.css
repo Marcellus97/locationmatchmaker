@@ -51,7 +51,38 @@ body {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--sidebar-padding);
+  padding: 0 var(--sidebar-padding) var(--sidebar-padding);
+}
+
+.sidebar-heading {
+  flex: 0 0 auto;
+  padding: var(--sidebar-padding) var(--sidebar-padding) .4rem;
+}
+
+.county-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .25rem;
+  margin-top: .8rem;
+  padding: .2rem;
+  border: 1px solid #dee2e6;
+  border-radius: .5rem;
+  background: #fff;
+}
+
+.county-modes button {
+  padding: .35rem .45rem;
+  border: 0;
+  border-radius: .3rem;
+  background: transparent;
+  color: #334155;
+  font-size: .85rem;
+  font-weight: 600;
+}
+
+.county-modes button[aria-pressed="true"] {
+  background: #eaf2ff;
+  color: #084c9e;
 }
 
 .sidebar-footer {
@@ -439,6 +470,61 @@ body {
   fill: rgba(0, 123, 255, 0.25);
 }
 
+.county.county-compared {
+  fill: #d5efeb;
+  stroke: #077d72;
+}
+
+.county-hover-name {
+  position: fixed;
+  z-index: 13;
+  max-width: calc(100vw - 8px);
+  padding: .3rem .5rem;
+  border: 1px solid #dee2e6;
+  border-radius: .35rem;
+  background: #fff;
+  color: #24364b;
+  box-shadow: 0 2px 8px #24364b26;
+  font-size: .8rem;
+  pointer-events: none;
+}
+
+#countyExplorer > .preference-help:first-child {
+  margin-bottom: .65rem;
+}
+
+.comparison-counties {
+  display: grid;
+  gap: .4rem;
+  margin: 0 0 .6rem;
+  padding: 0;
+  list-style: none;
+}
+
+.comparison-counties:empty {
+  display: none;
+}
+
+.comparison-counties li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .4rem .55rem;
+  border-radius: .35rem;
+  background: #e4f5f2;
+  font-size: .85rem;
+}
+
+.comparison-counties .btn-close {
+  flex-shrink: 0;
+  font-size: .65rem;
+}
+
+#showComparison {
+  margin-top: .6rem;
+}
+
 .map-cities circle {
   fill: #334155;
   stroke: #fff;
@@ -506,6 +592,11 @@ body {
   flex-shrink: 0;
 }
 
+#toggleCountyComparison {
+  flex-shrink: 0;
+  font-size: .8rem;
+}
+
 .county-info-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
@@ -521,6 +612,45 @@ body {
   margin: 0 0 .5rem;
   font-size: .9rem;
   font-weight: 700;
+}
+
+.county-info-stats.is-comparison {
+  display: block;
+  overflow: auto;
+  padding: 0;
+}
+
+.county-comparison {
+  width: 100%;
+  font-size: .82rem;
+}
+
+.county-comparison th,
+.county-comparison td {
+  padding: .45rem .65rem;
+  border-bottom: 1px solid #edf0f2;
+  text-align: left;
+}
+
+.county-comparison thead th {
+  position: sticky;
+  top: 0;
+  min-width: 7rem;
+  background: #f8f9fa;
+}
+
+.county-comparison tbody th[scope="row"] {
+  min-width: 8rem;
+  font-weight: 500;
+}
+
+.county-comparison td {
+  font-variant-numeric: tabular-nums;
+}
+
+.comparison-category {
+  background: #eaf2ff;
+  color: #24364b;
 }
 
 .county-info-stats dl {

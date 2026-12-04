@@ -26,12 +26,19 @@
   </head>
   <body>
     <aside class="left-section">
-      <div class="sidebar-content">
+      <div class="sidebar-heading">
         <header class="search-intro">
           <h1>Location MatchMaker</h1>
-          <p>Rank U.S. counties by what matters to you.</p>
+          <p>Find and compare U.S. counties.</p>
         </header>
 
+        <div class="county-modes" role="group" aria-label="Map mode">
+          <button type="button" data-county-mode="ranking" aria-pressed="true">Top 10</button>
+          <button type="button" data-county-mode="explore" aria-pressed="false">Explore counties</button>
+        </div>
+      </div>
+
+      <div class="sidebar-content">
         <form id="preferencesForm">
           <section class="preference-section" aria-labelledby="featuresHeading">
             <h2 id="featuresHeading">Add preferences</h2>
@@ -57,6 +64,14 @@
           <h2 id="top10Heading">Top 10 counties</h2>
           <ul id="top10List"></ul>
         </section>
+
+        <section id="countyExplorer" class="preference-section" aria-labelledby="compareHeading" hidden>
+          <p class="preference-help">Hover to preview a county. Click to keep its details open.</p>
+          <h2 id="compareHeading" tabindex="-1">Compare counties</h2>
+          <ul id="comparisonCounties" class="comparison-counties"></ul>
+          <p id="comparisonStatus" class="preference-help" role="status">Add up to three counties from their details.</p>
+          <button id="showComparison" class="btn btn-outline-primary btn-sm" type="button" disabled>Show comparison</button>
+        </section>
       </div>
 
       <div class="sidebar-footer">
@@ -73,6 +88,7 @@
       ></div>
 
       <svg id="choropleth"></svg>
+      <div id="countyHoverName" class="county-hover-name" aria-hidden="true" hidden></div>
       <div id="zoomControls" class="zoom‑ctrl">
         <button id="zoomIn">＋</button>
         <button id="zoomOut">－</button>

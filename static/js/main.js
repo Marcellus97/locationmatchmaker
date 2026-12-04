@@ -1,12 +1,16 @@
 import { getStates } from "./states.js";
 import { initializePreferences } from "./features.js";
 import { formatCountyStats } from "./county-stats.js";
+import { initializeCountyExplorer } from "./county-explorer.js";
 
 let gMap;
 let mapZoom;
 let countyHighlight;
 let highlightedCounty;
 let cityMarkers;
+let exploreMode = false;
+let countyExplorer;
+let rankedStates;
 const countyInfoBox = document.getElementById("countyInfoBox");
 
 const selectedStates = new Set();
@@ -22,7 +26,40 @@ window.onload = function () {
   );
   initializeStatePicker();
   form.addEventListener("submit", getResults);
+  initializeMapModes(form);
 };
+
+function initializeMapModes(form) {
+  const explorerPanel = document.getElementById("countyExplorer");
+  if (!explorerPanel) return;
+  const modes = document.querySelectorAll("[data-county-mode]");
+  const rankedList = document.getElementById("top10");
+  const footer = document.querySelector(".sidebar-footer");
+  countyExplorer = initializeCountyExplorer({
+    countyName: (id) => {
+      const { county, state } = getCountyNames({ fipscode: id });
+      return state ? `${county}, ${state}` : county;
+    },
+    highlight: (id) => id ? highlightCountyBorder(id) : clearCountyHover(),
+    renderDetails: renderCountyDetails,
+    showMessage: showCountyMessage,
+  });
+
+  modes.forEach((button) => button.addEventListener("click", () => {
+    const explore = button.dataset.countyMode === "explore";
+    if (exploreMode === explore) return;
+    exploreMode = explore;
+    modes.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+    form.hidden = explore;
+    footer.hidden = explore;
+    explorerPanel.hidden = !explore;
+    rankedList.hidden = explore || !currentTop10Data.length;
+    clearCountySelection();
+    updateMap();
+    countyExplorer.setEnabled(explore);
+    updateStateHighlights(rankedStates ? "result" : "select", rankedStates ?? selectedStates);
+  }));
+}
 
 function initializeStatePicker() {
   const options = document.getElementById("stateOptions");
@@ -36,6 +73,7 @@ function initializeStatePicker() {
   ).join("");
 
   function renderStates() {
+    rankedStates = null;
     chips.innerHTML = selectedStates.size
       ? Array.from(selectedStates, (state) =>
           `<button class="state-chip" type="button" data-remove-state="${state}" aria-label="Remove ${names.get(state)}">${names.get(state)} <span aria-hidden="true">×</span></button>`
@@ -254,9 +292,10 @@ function createMap(countryStates) {
     .attr("d", path)
     .attr("fill", "white")
     .attr("stroke", "#ddd")
-    .on("mouseenter", (d) => hoverCounty(d.id))
-    .on("mouseleave", clearCountyHover)
-    .on("click", (d) => showCountyStats(d.id));
+    .on("mouseenter", (d) => exploreMode ? countyExplorer.hover(d.id, d3.event) : hoverCounty(d.id))
+    .on("mousemove", () => { if (exploreMode) countyExplorer.move(d3.event); })
+    .on("mouseleave", () => exploreMode ? countyExplorer.leave() : clearCountyHover())
+    .on("click", (d) => exploreMode ? countyExplorer.select(d.id) : showCountyStats(d.id));
 
   // Keep the highlight out of the pointer hit area.
   countyHighlight = gMap
@@ -326,14 +365,17 @@ async function getResults(event) {
     });
 
     currentTop10Data = ranks;
+    rankedStates = userInput.states;
     updateMap();
     updateList(ranks);
-    clearCountySelection();
-    updateStateHighlights("result", userInput.states);
-    const results = document.getElementById("top10");
-    results.hidden = false;
+    if (!exploreMode) {
+      clearCountySelection();
+      updateStateHighlights("result", rankedStates);
+      const results = document.getElementById("top10");
+      results.hidden = false;
+      results.scrollIntoView({ block: "start" });
+    }
     status.hidden = true;
-    results.scrollIntoView({ block: "start" });
   } catch (error) {
     console.error("Could not rank counties", error);
     status.textContent = "Could not get results. Try again.";
@@ -344,7 +386,7 @@ async function getResults(event) {
 
 function updateMap() {
   resetMapCounties();
-  highlightMapCounties(currentTop10Data);
+  if (!exploreMode) highlightMapCounties(currentTop10Data);
 }
 
 function highlightMapCounties(ranks) {
@@ -361,7 +403,7 @@ function highlightMapCounties(ranks) {
 
     /* delayed entrance */
     setTimeout(() => {
-      if (ranks !== currentTop10Data) return;
+      if (exploreMode || ranks !== currentTop10Data) return;
       countySvg.setAttribute("stroke", strokeCol);
       countySvg.setAttribute("stroke-width", "2");
       countySvg.setAttribute("fill", fillCol + "");
@@ -453,27 +495,31 @@ function hoverCounty(countyId) {
 function clearCountyHover() {
   if (activeCountyId) return;
   highlightedCounty = null;
-  countyHighlight.attr("display", "none");
+  countyHighlight?.attr("display", "none");
   highlightListItem(null);
 }
 
 function clearCountySelection() {
   activeCountyId = null;
   clearCountyHover();
-  if (!countyInfoBox) return;
+  showCountyMessage(currentTop10Data.length
+    ? "Select a county on the map or in the Top 10 list to see its ranking and feature data."
+    : "Get results to see the top 10 counties.");
+}
 
-  document.getElementById("countyInfoTitle").textContent = "County details";
+function showCountyMessage(text, title = "County details", showClose = false) {
+  if (!countyInfoBox) return;
+  document.getElementById("countyInfoTitle").textContent = title;
   document.getElementById("countyInfoRank").textContent = "";
-  document.getElementById("closeCountyInfo").hidden = true;
+  document.getElementById("closeCountyInfo").hidden = !showClose;
   const stats = document.getElementById("countyInfoStats");
+  stats.classList.remove("is-comparison");
   stats.hidden = true;
   stats.replaceChildren();
 
   const message = document.getElementById("countyInfoMessage");
-  message.textContent = currentTop10Data.length
-    ? "Select a county on the map or in the Top 10 list to see its ranking and feature data."
-    : "Get results to see the top 10 counties.";
-  message.hidden = false;
+  message.textContent = text;
+  message.hidden = !text;
 }
 
 function initializeCountyInfo(box) {
@@ -483,11 +529,15 @@ function initializeCountyInfo(box) {
     <header class="county-info-header">
       <h2 id="countyInfoTitle">County details</h2>
       <span id="countyInfoRank" class="county-info-rank"></span>
+      <button id="toggleCountyComparison" type="button" class="btn btn-outline-primary btn-sm" hidden>Add to comparison</button>
       <button id="closeCountyInfo" type="button" class="btn-close" aria-label="Clear county selection" hidden></button>
     </header>
     <p id="countyInfoMessage" class="county-info-message" role="status">Get results to see the top 10 counties.</p>
     <div id="countyInfoStats" class="county-info-stats" tabindex="0" role="group" aria-label="County statistics" hidden></div>`;
-  box.querySelector("button").addEventListener("click", clearCountySelection);
+  box.querySelector("#closeCountyInfo").addEventListener("click", () => {
+    if (exploreMode) countyExplorer.clear();
+    else clearCountySelection();
+  });
   box.style.removeProperty("display");
 }
 
@@ -502,13 +552,18 @@ function showCountyStats(countyId) {
   const data = currentTop10Data.find((d) => d.fipscode === countyId);
   if (!data) return;
   activeCountyId = countyId;
+  renderCountyDetails(data);
+  highlightListItem(countyId);
+  highlightCountyBorder(countyId);
+}
 
+function renderCountyDetails(data) {
   const { county, state } = getCountyNames(data);
   document.getElementById("countyInfoTitle").textContent = `${county}, ${state}`;
   document.getElementById("countyInfoRank").textContent = data.rank ? `Rank #${data.rank}` : "";
 
   const stats = d3.select("#countyInfoStats");
-  stats.selectAll("section").remove();
+  stats.classed("is-comparison", false).node().replaceChildren();
   const sections = stats
     .selectAll("section")
     .data(formatCountyStats(data))
@@ -530,8 +585,6 @@ function showCountyStats(countyId) {
   document.getElementById("closeCountyInfo").hidden = false;
   stats.node().hidden = false;
   stats.node().scrollTop = 0;
-  highlightListItem(countyId);
-  highlightCountyBorder(countyId);
 }
 
 function updateStateHighlights(phase = "select", states = selectedStates) {
@@ -543,7 +596,7 @@ function updateStateHighlights(phase = "select", states = selectedStates) {
     .classed("state-result", false);
 
   /* “all states” (empty list) → nothing to highlight */
-  if (!selected.size) return;
+  if (exploreMode || !selected.size) return;
 
   d3.selectAll("path[data-name]")
     .filter(function () {

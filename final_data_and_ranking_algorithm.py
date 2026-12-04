@@ -1,3 +1,4 @@
+import json
 import os
 import pandas as pd
 import numpy as np
@@ -37,6 +38,8 @@ _df["fipscode"] = _df["fipscode"].str.zfill(5)
 _STATE_INDEX = {s: g.reset_index(drop=True) for s, g in _df.groupby("STATE")}
 debug_print("States available:", list(_STATE_INDEX.keys())[:5], "...")
 
+_COUNTY_ROWS = _df.groupby("fipscode").indices
+
 # identify numeric features in the merged set
 _NON_FEATURES = {"fipscode", "STATE", "STATEABBRV", "COUNTY", "COUNTY_Name"}
 _NUMERIC_COLS = [
@@ -51,6 +54,30 @@ _GLOBAL_MAX = _df[_NUMERIC_COLS].max()
 debug_print("Global min/max ready.")
 
 # ──────────────────────────────────────────────────────────────────────────────
+def merge_household_costs(counties, family):
+    costs = _COST.loc[_COST["Family"] == family].drop(columns=["Family"])
+    if costs.empty:
+        return counties, []
+
+    merged = counties.merge(
+        costs, on=["STATE", "STATEABBRV", "COUNTY"], how="left", suffixes=("", "_cost")
+    )
+    return merged, costs.select_dtypes(include=[np.number]).columns.tolist()
+
+
+def get_county_details(fips):
+    positions = _COUNTY_ROWS.get(fips)
+    if positions is None:
+        return None
+
+    candidates = _df.iloc[positions]
+    # Some FIPS codes have duplicate records. Keep the most complete source row.
+    row = candidates.notna().sum(axis=1).idxmax()
+    details, _ = merge_household_costs(_df.loc[[row]], "2p0c")
+    details = details.drop(columns=["COUNTY_Name_cost"], errors="ignore")
+    return json.loads(details.head(1).to_json(orient="records", double_precision=15))[0]
+
+
 def compute_ranking(user_input):
     """
     user_input expects:
@@ -83,21 +110,10 @@ def compute_ranking(user_input):
         fam = f"{na}p{nc}c"
         debug_print("Family size:", fam)
 
-        cost_sub = _COST[_COST["Family"] == fam].drop(columns=["Family"], errors="ignore")
-        if not cost_sub.empty:
-            debug_print("Merging cost_of_living_data…")
-            df = df.merge(
-                cost_sub,
-                on=["STATE","STATEABBRV","COUNTY"],
-                how="left",
-                suffixes=("","_cost")
-            )
-            cost_numeric_cols = cost_sub.select_dtypes(include=[np.number]).columns.tolist()
-            # fill missing with 0
+        df, cost_numeric_cols = merge_household_costs(df, fam)
+        if cost_numeric_cols:
             df[cost_numeric_cols] = df[cost_numeric_cols].fillna(0)
             debug_print("Added cost cols:", cost_numeric_cols)
-        else:
-            cost_numeric_cols = []
 
         # 3) pick out features & weights from user_input
         feats, wts = [], []

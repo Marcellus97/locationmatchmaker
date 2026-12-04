@@ -1,9 +1,10 @@
 # api.py
 import os
+import re
 import pandas as pd
 from flask import Flask, request, jsonify, render_template
 # from flask_cors import CORS
-from final_data_and_ranking_algorithm import compute_ranking
+from final_data_and_ranking_algorithm import compute_ranking, get_county_details
 
 # ── App setup ────────────────────────────────────────────────────────────────
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -15,6 +16,17 @@ app = Flask(__name__, static_folder="static", template_folder="templates")
 def index():
     print("GET / - Rendering index.html", flush=True)
     return render_template("index.html")
+
+
+@app.get("/api/counties/<fips>")
+def county_details(fips):
+    if not re.fullmatch(r"[0-9]{5}", fips):
+        return jsonify(error="Use a five-digit county FIPS code."), 400
+
+    details = get_county_details(fips)
+    if details is None:
+        return jsonify(error="No data available for this county."), 404
+    return jsonify(county=details)
 
 
 @app.route("/api/ranking", methods=["POST"])
