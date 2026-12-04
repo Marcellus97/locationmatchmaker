@@ -9,6 +9,10 @@ import {
 } from "./features.js";
 
 let gMap;
+let mapZoom;
+let countyHighlight;
+let highlightedCounty;
+const countyInfoBox = document.getElementById("countyInfoBox");
 
 window.updateSliderValue = updateSliderValue;
 
@@ -17,6 +21,8 @@ let currentDisplayedFeaturesMap = new Map();
 let stateChoices; // will be created later
 // Set initial display values
 window.onload = function () {
+  if (countyInfoBox) initializeCountyInfo(countyInfoBox);
+
   document.getElementById("checkbox-container").innerHTML +=
     generateFeatureCheckboxes();
   document.querySelectorAll(".form-check-input").forEach((input) => {
@@ -91,12 +97,8 @@ const rankColor = d3
 /* ─────────────────────────────────────────── */
 
 var svg = d3
-  .select("svg")
-  .attr("width", width)
-  .attr("height", height)
-  // .attr("viewBox", [0, 0, 500, 500])
-  .attr("viewBox", [0, 0, width, height])
-  .attr("style", "max-width: 100%; height: auto;");
+  .select("#choropleth")
+  .attr("viewBox", [0, 0, width, height]);
 
 var countyStatesPromise = d3.json("/static/data/counties-albers-10m.json");
 // var ranksPromise = d3.csv("/static/data/gold/final_data_rank.csv");
@@ -105,11 +107,11 @@ Promise.all([countyStatesPromise]).then(ready);
 
 function ready(values) {
   var countryStates = values[0];
-  createMap(countryStates, []);
+  createMap(countryStates);
   /* ------------------------------------------------------------- *
    * Zoom + pan                                                    *
    * ------------------------------------------------------------- */
-  const zoom = d3
+  mapZoom = d3
     .zoom()
     .scaleExtent([1, 8]) // 1× … 8×
     .translateExtent([
@@ -119,16 +121,17 @@ function ready(values) {
     .on("zoom", zoomed);
 
   svg
-    .call(zoom) // wheel / pinch / dbl‑click
+    .call(mapZoom) // wheel / pinch / dbl‑click
     .on("dblclick.zoom", null); // disable dbl‑click to zoom
+  new ResizeObserver(updateCountyHighlightWidth).observe(svg.node());
   d3.select("#zoomIn").on("click", () =>
-    svg.transition().call(zoom.scaleBy, 1.4)
+    svg.transition().call(mapZoom.scaleBy, 1.4)
   );
   d3.select("#zoomOut").on("click", () =>
-    svg.transition().call(zoom.scaleBy, 1 / 1.4)
+    svg.transition().call(mapZoom.scaleBy, 1 / 1.4)
   );
   d3.select("#zoomReset").on("click", () =>
-    svg.transition().call(zoom.transform, d3.zoomIdentity)
+    svg.transition().call(mapZoom.transform, d3.zoomIdentity)
   );
 
   function zoomed() {
@@ -142,10 +145,33 @@ function ready(values) {
       const base = +this.dataset.baseStrokeWidth || 1;
       return base / t.k;
     });
+    updateCountyHighlightWidth();
   }
 }
 
-function createMap(countryStates, ranks) {
+function zoomToCounty(countyId) {
+  const county = document.getElementById(`county-${countyId}`);
+  if (!county) return;
+
+  const bounds = county.getBBox();
+  const [minScale, maxScale] = mapZoom.scaleExtent();
+  const fitScale = 0.6 / Math.max(bounds.width / width, bounds.height / height);
+  const scale = Math.max(minScale, Math.min(maxScale, fitScale));
+  const transform = d3.zoomIdentity
+    .translate(width / 2, height / 2)
+    .scale(scale)
+    .translate(-bounds.x - bounds.width / 2, -bounds.y - bounds.height / 2);
+  const viewport = mapZoom.extent().call(svg.node());
+  const target = mapZoom.constrain()(transform, viewport, mapZoom.translateExtent());
+
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    svg.call(mapZoom.transform, target);
+  } else {
+    svg.transition().duration(1000).call(mapZoom.transform, target);
+  }
+}
+
+function createMap(countryStates) {
   let countyFeatures = topojson.feature(
     countryStates,
     countryStates.objects.counties
@@ -167,10 +193,22 @@ function createMap(countryStates, ranks) {
     .enter()
     .append("path")
     .attr("id", (d) => "county-" + d.id)
+    .attr("data-county-name", (d) => d.properties.name)
     .attr("class", "county county-blank")
     .attr("d", path)
     .attr("fill", "white")
-    .attr("stroke", "#ddd");
+    .attr("stroke", "#ddd")
+    .on("mouseenter", (d) => hoverCounty(d.id))
+    .on("mouseleave", clearCountyHover)
+    .on("click", (d) => showCountyStats(d.id));
+
+  // Keep the highlight out of the pointer hit area.
+  countyHighlight = gMap
+    .append("path")
+    .attr("class", "county-hover")
+    .attr("vector-effect", "non-scaling-stroke")
+    .attr("pointer-events", "none")
+    .attr("display", "none");
 
   /* --- states --- */
   gMap
@@ -182,6 +220,7 @@ function createMap(countryStates, ranks) {
     .append("path")
     .attr("id", (d) => "state-" + d.id)
     .attr("data-name", (d) => d.properties.name.toUpperCase())
+    .attr("data-state-name", (d) => d.properties.name)
     .attr("d", path)
     .attr("fill", "none")
     .attr("stroke", "black");
@@ -215,19 +254,15 @@ function getUserInput() {
     .querySelectorAll("div.slider-group:not(.d-none) input.featureWeightSlider")
     .forEach((elm) => {
       let value = parseInt(elm.value);
-      console.log("parsing crrectlye?", value);
+      if (value === 0) return;
       let dataFrameKey = elm.getAttribute("dataFrameKey");
       weights[dataFrameKey] = value;
       total += value;
     });
 
   // divide by total so all the values are floats that add up to 1
-  Object.keys(weights).forEach((key) => {
-    console.log("total", total);
-    console.log("old ", weights[key]);
-    let scaledValue = weights[key] / total;
-    console.log("new", scaledValue);
-    input[key] = scaledValue;
+  Object.entries(weights).forEach(([key, value]) => {
+    input[key] = value / total;
   });
   const states = stateChoices.getValue(true); // ["FLORIDA", "TEXAS"]
   // if (states.length) {
@@ -243,9 +278,8 @@ function getUserInput() {
   return input;
 }
 
-let currentTop10Geo = [];
 let currentTop10Data = [];
-let activeCountyId = null; // keeps track of the open card
+let activeCountyId = null;
 
 function getResults() {
   console.log("current features");
@@ -261,70 +295,17 @@ function getResults() {
     body: JSON.stringify(userInput),
   }).then((body) => body.json());
 
-  Promise.all([countyStatesPromise, apiPromise]).then((values) => {
-    let counties = values[0].objects.counties;
-    let ranks = values[1].results;
-
+  Promise.all([countyStatesPromise, apiPromise]).then(([, { results: ranks }]) => {
     ranks.forEach((r) => {
       r.fipscode = String(r.fipscode);
     });
 
-    // Make sure we're filtering with string comparison
-    counties = counties.geometries.filter((d) =>
-      ranks.some((r) => String(r.fipscode) === String(d.id))
-    );
-
-    currentTop10Geo = counties; // geometry
     currentTop10Data = ranks; // all the stats
     updateMap();
     updateList(ranks);
-
-    // Highlight the top 10 counties on the map
-    highlightMapCounties(ranks);
-
-    // // Attach hover listeners for the top 10 counties
-    // attachHoverListeners(currentTop10Geo);
-    attachMapHoverListeners(currentTop10Geo);
+    clearCountySelection();
 
     updateStateHighlights("result");
-  });
-}
-
-/* ─── make any element draggable by its <h3> header ─────────────── */
-function makeDraggable(el) {
-  const handle = el.querySelector("h3");
-  if (!handle) return; // no header → nothing to do
-  handle.style.cursor = "grab";
-
-  handle.addEventListener("mousedown", (e) => {
-    e.preventDefault();
-
-    /* starting point */
-    const startX = e.clientX;
-    const startY = e.clientY;
-    const origLeft = parseInt(el.style.left) || 0;
-    const origTop = parseInt(el.style.top) || 0;
-
-    el.classList.add("dragging");
-    handle.style.cursor = "grabbing";
-
-    /* move */
-    function dragMove(ev) {
-      const dx = ev.clientX - startX;
-      const dy = ev.clientY - startY;
-      el.style.left = origLeft + dx + "px";
-      el.style.top = origTop + dy + "px";
-    }
-    /* stop */
-    function dragEnd() {
-      document.removeEventListener("mousemove", dragMove);
-      document.removeEventListener("mouseup", dragEnd);
-      el.classList.remove("dragging");
-      handle.style.cursor = "grab";
-    }
-
-    document.addEventListener("mousemove", dragMove);
-    document.addEventListener("mouseup", dragEnd);
   });
 }
 
@@ -345,62 +326,57 @@ function highlightMapCounties(ranks) {
     const fillCol = d3.color(strokeCol);
     if (fillCol) fillCol.opacity = 0.25; // 25 % alpha
 
-    // reset first
-    countySvg.setAttribute("class", "county county-blank");
-    countySvg.setAttribute("stroke", "#ddd");
-    countySvg.setAttribute("stroke-width", "1");
-    countySvg.setAttribute("fill", "white");
-
     /* delayed entrance */
     setTimeout(() => {
+      if (ranks !== currentTop10Data) return;
       countySvg.setAttribute("stroke", strokeCol);
       countySvg.setAttribute("stroke-width", "2");
       countySvg.setAttribute("fill", fillCol + "");
       countySvg.classList.remove("county-blank");
       countySvg.classList.add("county-top10");
-
-      /* NEW ─ store the colours so we can restore later */
-      countySvg.dataset.baseStrokeWidth = 2; // or 3 etc.
-      countySvg.dataset.baseStroke = strokeCol;
-      countySvg.dataset.baseFill = fillCol + "";
+      countySvg.dataset.baseStrokeWidth = 2;
+      if (highlightedCounty === countySvg) updateCountyHighlightWidth();
     }, delay);
   });
 }
 
 function resetMapCounties() {
-  document.querySelectorAll(".county-highlighted").forEach((countySvg) => {
+  document.querySelectorAll(".county-top10").forEach((countySvg) => {
     countySvg.setAttribute("class", "county county-blank");
     countySvg.setAttribute("fill", "white");
+    countySvg.setAttribute("stroke", "#ddd");
+    countySvg.setAttribute("stroke-width", "1");
+    delete countySvg.dataset.baseStrokeWidth;
   });
+}
+
+function getCountyNames({ fipscode, COUNTY, STATE }) {
+  return {
+    county: document.getElementById(`county-${fipscode}`)?.dataset.countyName ?? COUNTY,
+    state: document.getElementById(`state-${fipscode.slice(0, 2)}`)?.dataset.stateName ?? STATE,
+  };
 }
 
 function updateList(ranks) {
-  let updatedHtml = "";
   ranks.sort((a, b) => a.rank - b.rank);
-  ranks.forEach((r) => {
-    updatedHtml += `<li class="top10Item" data-county-id="${r.fipscode}">${r.rank} - ${r.COUNTY} - ${r.STATE}</li>`;
-  });
-  document.querySelector("#top10List").innerHTML = updatedHtml;
+  const list = d3.select("#top10List");
+  list.selectAll("li").remove();
+  const buttons = list.selectAll("li").data(ranks).enter().append("li")
+    .attr("class", "top10Item")
+    .attr("data-county-id", (d) => d.fipscode)
+    .on("mouseenter", (d) => hoverCounty(d.fipscode))
+    .on("mouseleave", clearCountyHover)
+    .append("button")
+    .attr("type", "button")
+    .on("click", (d) => {
+      showCountyStats(d.fipscode);
+      if (activeCountyId === d.fipscode) zoomToCounty(d.fipscode);
+    });
 
-  // Reattach hover event listeners after updating the list
-  attachHoverListeners(ranks);
-}
-
-function highlightCountyOnMap(countyId) {
-  // First reset any previous highlights to avoid confusion
-  document.querySelectorAll(".county-hover").forEach((county) => {
-    county.classList.remove("county-hover");
-  });
-
-  // Add hover highlight to the target county
-  const countyElement = document.querySelector(`#county-${countyId}`);
-  if (countyElement) {
-    countyElement.classList.add("county-hover");
-
-    // Ensure this county is on top of others by appending it to its parent
-    const parent = countyElement.parentNode;
-    parent.appendChild(countyElement);
-  }
+  buttons.append("span").attr("class", "result-rank").text((d) => d.rank);
+  const names = buttons.append("span").datum(getCountyNames);
+  names.append("strong").text((d) => d.county);
+  names.append("span").attr("class", "result-state").text((d) => d.state);
 }
 
 function highlightListItem(countyId) {
@@ -418,243 +394,82 @@ function highlightListItem(countyId) {
     }
   });
 }
-// function highlightListItem(countyId) {
-//   // Highlight the corresponding list item
-//   document.querySelectorAll(".top10Item").forEach((item) => {
-//     if (item.dataset.countyId === countyId) {
-//       item.classList.add("highlighted");
-//     } else {
-//       item.classList.remove("highlighted");
-//     }
-//   });
-// }
+
 function highlightCountyBorder(countyId) {
-  document.querySelectorAll(".county").forEach((countySvg) => {
-    if (countySvg.id === `county-${countyId}`) {
-      countySvg.setAttribute("stroke", "#007bff");
-      countySvg.setAttribute("stroke-width", "2");
-      countySvg.setAttribute("fill", "rgba(0, 123, 255, 0.25)");
-      countySvg.classList.add("county-hover", "county-zoom");
-      const parent = countySvg.parentNode;
-      parent.appendChild(countySvg);
-    }
-  });
+  highlightedCounty = document.getElementById(`county-${countyId}`);
+  countyHighlight
+    .attr("d", highlightedCounty?.getAttribute("d") ?? null)
+    .attr("display", highlightedCounty ? null : "none");
+  updateCountyHighlightWidth();
 }
 
-function resetHighlights(top10Geo = []) {
-  /* clear hover highlights but KEEP the active one */
-  document.querySelectorAll(".top10Item").forEach((item) => {
-    const itemCountyId = item.dataset.countyId;
-    if (itemCountyId !== String(activeCountyId)) {
-      item.classList.remove("highlighted");
-    } else {
-      item.classList.add("highlighted"); // Ensure active item stays highlighted
-    }
-  });
-
-  document.querySelectorAll(".county").forEach((countySvg) => {
-    const id = countySvg.id.replace("county-", "");
-    
-    // First reset to default styles
-    if (id !== String(activeCountyId)) {
-      countySvg.setAttribute("stroke", "#ddd");
-      countySvg.setAttribute("stroke-width", "1");
-      countySvg.setAttribute("fill", "white");
-      countySvg.classList.remove("county-hover", "county-zoom");
-    }
-  });
-
-  /* restore the original gradient stroke/fill on each top‑10 county */
-  top10Geo.forEach((c) => {
-    const id = c.id ?? c.fipscode;
-    const svg = document.querySelector(`#county-${id}`);
-    if (!svg) return;
-
-    /* keep active one blue & zoomed – others go back to gradient */
-    if (String(activeCountyId) === String(id)) {
-      svg.classList.add("county-zoom"); // stay popped‑out
-      return;
-    }
-
-    const stroke = svg.dataset.baseStroke || "#28a745";
-    const fill = svg.dataset.baseFill || "rgba(40,167,69,.2)";
-
-    svg.setAttribute("stroke", stroke);
-    svg.setAttribute("stroke-width", "2");
-    svg.setAttribute("fill", fill);
-    svg.classList.remove("county-hover", "county-zoom");
-    svg.classList.add("county-top10");
-  });
-
-  /* finally, make sure the active one stays blue */
-  if (activeCountyId) {
-    const activeElement = document.querySelector(`#county-${activeCountyId}`);
-    if (activeElement) {
-      activeElement.setAttribute("stroke", "#007bff");
-      activeElement.setAttribute("stroke-width", "3");
-      activeElement.setAttribute("fill", "rgba(0, 123, 255, 0.2)");
-    }
-    highlightListItem(activeCountyId);
-  }
+function updateCountyHighlightWidth() {
+  if (!highlightedCounty) return;
+  const matrix = highlightedCounty.getScreenCTM();
+  const scale = Math.hypot(matrix.a, matrix.b);
+  const countyStroke = parseFloat(getComputedStyle(highlightedCounty).strokeWidth);
+  countyHighlight.attr("stroke-width", countyStroke * scale + 1);
 }
 
-function attachHoverListeners(top10Data) {
-  // First remove any existing listeners to prevent duplicates
-  document.querySelectorAll(".top10Item").forEach((item) => {
-    item.removeEventListener("mouseenter", onItemMouseEnter);
-    item.removeEventListener("mouseleave", onItemMouseLeave);
-    item.removeEventListener("click", onItemClick);
-  });
-  
-  // Then attach new listeners
-  document.querySelectorAll(".top10Item").forEach((item) => {
-    const countyId = item.dataset.countyId;
-    
-    item.addEventListener("mouseenter", onItemMouseEnter);
-    item.addEventListener("mouseleave", onItemMouseLeave);
-    item.addEventListener("click", onItemClick);
-  });
-}
-
-// Define handlers outside to avoid creating new functions on each attachment
-function onItemMouseEnter(e) {
-  const countyId = this.dataset.countyId;
-  if (activeCountyId) return; // No hover effects when info box is open
+function hoverCounty(countyId) {
+  if (activeCountyId || !currentTop10Data.length) return;
   highlightListItem(countyId);
   highlightCountyBorder(countyId);
 }
 
-function onItemMouseLeave(e) {
+function clearCountyHover() {
   if (activeCountyId) return;
-  resetHighlights(currentTop10Geo);
+  highlightedCounty = null;
+  countyHighlight.attr("display", "none");
+  highlightListItem(null);
 }
 
-function onItemClick(e) {
-  const countyId = this.dataset.countyId;
-  showCountyStats(countyId, e);
-}
-
-function onItemClose() {
-  // Hide the info box
-  const infoBox = document.getElementById("countyInfoBox");
-  if (infoBox) {
-    infoBox.style.display = "none";
-  }
-  
-  // Clear the active county id
-  const previouslyActiveId = activeCountyId;
+function clearCountySelection() {
   activeCountyId = null;
-  
-  // Reset all highlights
-  resetHighlights(currentTop10Geo);
-  
-  // Ensure the previously active county is properly restored to top10 styling if applicable
-  const county = currentTop10Data.find(d => String(d.fipscode) === String(previouslyActiveId));
-  if (county) {
-    const countySvg = document.querySelector(`#county-${previouslyActiveId}`);
-    if (countySvg) {
-      countySvg.setAttribute("stroke", "green");
-      countySvg.setAttribute("stroke-width", "2");
-      countySvg.setAttribute("fill", "rgba(0, 255, 0, 0.2)");
-      countySvg.classList.add("county-top10");
-      countySvg.classList.remove("county-hover");
-    }
-  }
+  clearCountyHover();
+  if (!countyInfoBox) return;
+
+  document.getElementById("countyInfoTitle").textContent = "County details";
+  document.getElementById("countyInfoRank").textContent = "";
+  document.getElementById("closeCountyInfo").hidden = true;
+  const stats = document.getElementById("countyInfoStats");
+  stats.hidden = true;
+  stats.replaceChildren();
+
+  const message = document.getElementById("countyInfoMessage");
+  message.textContent = currentTop10Data.length
+    ? "Select a county on the map or in the Top 10 list to see its ranking and feature data."
+    : "Get results to see the top 10 counties.";
+  message.hidden = false;
 }
 
-function attachMapHoverListeners(top10Geo) {
-  document.querySelectorAll(".county").forEach((countySvg) => {
-    const countyId = countySvg.id.replace("county-", "");
-
-    countySvg.addEventListener("mouseenter", () => {
-      if (activeCountyId) return; // ⇐ hover disabled when card open
-      highlightListItem(countyId);
-      highlightCountyBorder(countyId);
-    });
-
-    countySvg.addEventListener("mouseleave", () => {
-      if (activeCountyId) return; // ⇐ same guard
-      resetHighlights(top10Geo);
-    });
-
-    countySvg.addEventListener("click", (e) => {
-      showCountyStats(countyId, e); // stats card toggle
-    });
-  });
+function initializeCountyInfo(box) {
+  box.setAttribute("role", "region");
+  box.setAttribute("aria-labelledby", "countyInfoTitle");
+  box.innerHTML = `
+    <header class="county-info-header">
+      <h2 id="countyInfoTitle">County details</h2>
+      <span id="countyInfoRank" class="county-info-rank"></span>
+      <button id="closeCountyInfo" type="button" class="btn-close" aria-label="Clear county selection" hidden></button>
+    </header>
+    <p id="countyInfoMessage" class="county-info-message" role="status">Get results to see the top 10 counties.</p>
+    <div id="countyInfoStats" class="county-info-stats" tabindex="0" role="group" aria-label="County statistics" hidden></div>`;
+  box.querySelector("button").addEventListener("click", clearCountySelection);
+  box.style.removeProperty("display");
 }
 
-// Add hover event listeners for the map
-document.querySelectorAll(".county").forEach((countySvg) => {
-  countySvg.addEventListener("mouseenter", () => {
-    const countyId = countySvg.id.replace("county-", "");
-    highlightListItem(countyId);
-  });
-  countySvg.addEventListener("mouseleave", resetHighlights);
-});
+function showCountyStats(countyId) {
+  if (!countyInfoBox) return;
 
-// Add hover event listeners for the top 10 list
-document.querySelectorAll(".top10Item").forEach((listItem) => {
-  listItem.addEventListener("mouseenter", () => {
-    const countyId = listItem.dataset.countyId;
-    highlightCountyBorder(countyId);
-  });
-  listItem.addEventListener("mouseleave", resetHighlights);
-});
-
-function getOrCreateInfoBox() {
-  let box = document.getElementById("countyInfoBox");
-  if (!box) {
-    box = document.createElement("div");
-    box.id = "countyInfoBox";
-    box.className = "county-info-box hidden";
-    box.style.display = "none";
-    box.innerHTML = `<span class="ci-close">&times;</span>`; // add X
-    document.querySelector(".right-section").appendChild(box);
-
-    /* hook the close button */
-    box.querySelector(".ci-close").addEventListener("click", () => {
-      // Add fade-out animation
-      box.classList.add("hidden");
-      // Wait for animation to complete before hiding
-      setTimeout(() => {
-        box.style.display = "none";
-        activeCountyId = null;
-      }, 300);
-    });
-    makeDraggable(box); // ← NEW
-  }
-  return box;
-}
-
-
-function showCountyStats(countyId, evt) {
-  /* toggle behaviour */
   if (activeCountyId === countyId) {
-    const box = getOrCreateInfoBox();
-    box.classList.add("hidden");
-    setTimeout(() => {
-      box.style.display = "none";
-      activeCountyId = null;
-      document
-        .querySelectorAll(".county-zoom")
-        .forEach((el) => el.classList.remove("county-zoom"));
-    }, 300);
-    onItemClose();
+    clearCountySelection();
     return;
   }
+
+  const data = currentTop10Data.find((d) => d.fipscode === countyId);
+  if (!data) return;
   activeCountyId = countyId;
 
-  const data = currentTop10Data.find(
-    (d) => String(d.fipscode) === String(countyId)
-  );
-  if (!data) {
-    return;
-  }
-
-  const box = getOrCreateInfoBox();
-
-  /* Build prettier content */
-  let body = `<h3>${data.COUNTY}, ${data.STATE}</h3>`;
   const ignore = ["fipscode", "COUNTY", "STATE", "rank"];
 
   // Group data by categories for better organization
@@ -709,80 +524,41 @@ function showCountyStats(countyId, evt) {
       }
 
       categories[category].push({
-        key: k,
-        label: label,
+        label,
         value: v,
       });
     }
   });
 
-  // Add rank at the top
-  if (data.rank) {
-    body += `
-      <div class="ci-row" style="background-color: #f8f9fa; padding: 8px; border-radius: 4px; margin-bottom: 12px;">
-        <span class="ci-label">Rank</span>
-        <span class="ci-value" style="color: #007bff; font-size: 1.1em;">#${data.rank}</span>
-      </div>`;
-  }
+  const { county, state } = getCountyNames(data);
+  document.getElementById("countyInfoTitle").textContent = `${county}, ${state}`;
+  document.getElementById("countyInfoRank").textContent = data.rank ? `Rank #${data.rank}` : "";
 
-  // Add each category and its data
-  for (const [category, items] of Object.entries(categories)) {
-    if (items.length > 0) {
-      body += `<div style="margin-top: 10px; margin-bottom: 5px; font-weight: bold; color: #555;">${category}</div>`;
+  const stats = d3.select("#countyInfoStats");
+  stats.selectAll("section").remove();
+  const sections = stats
+    .selectAll("section")
+    .data(Object.entries(categories).filter(([, items]) => items.length))
+    .enter()
+    .append("section");
+  sections.append("h3").text(([category]) => category);
 
-      items.forEach((item) => {
-        body += `
-          <div class="ci-row">
-            <span class="ci-label">${item.label}</span>
-            <span class="ci-value">${item.value}</span>
-          </div>`;
-      });
-    }
-  }
+  const rows = sections
+    .append("dl")
+    .selectAll("div")
+    .data(([, items]) => items)
+    .enter()
+    .append("div")
+    .attr("class", "ci-row");
+  rows.append("dt").attr("class", "ci-label").text(({ label }) => label);
+  rows.append("dd").attr("class", "ci-value").text(({ value }) => String(value));
 
-  box.innerHTML = `<span class="ci-close">&times;</span>${body}`;
-  makeDraggable(box);
-
-  /* re‑attach close handler (because we just rewrote innerHTML) */
-  box.querySelector(".ci-close").addEventListener("click", () => {
-    box.classList.add("hidden");
-    setTimeout(() => {
-      box.style.display = "none";
-      activeCountyId = null;
-      document
-        .querySelectorAll(".county-zoom")
-        .forEach((el) => el.classList.remove("county-zoom"));
-    }, 300);
-  });
-
-  /* Position next to click (inside right‑section bounds) */
-  const right = document
-    .querySelector(".right-section")
-    .getBoundingClientRect();
-  let x = evt.clientX - right.left + 12;
-  let y = evt.clientY - right.top + 12;
-
-  /* Keep it inside the panel */
-  const maxX = right.width - box.offsetWidth - 12;
-  const maxY = right.height - box.offsetHeight - 12;
-  box.style.left = `${Math.min(x, maxX)}px`;
-  box.style.top = `${Math.min(y, maxY)}px`;
-
-  // Show with animation
-  box.style.display = "block";
-  // Remove hidden class after a brief delay to trigger the animation
-  setTimeout(() => {
-    box.classList.remove("hidden");
-    box.classList.add("pulse");
-    // Remove pulse animation after it completes
-    setTimeout(() => {
-      box.classList.remove("pulse");
-    }, 1500);
-  }, 10);
-
-  /* re‑apply permanent highlight */
-  highlightListItem(countyId); // blue list row
-  highlightCountyBorder(countyId); // blue map outline
+  document.getElementById("countyInfoMessage").hidden = true;
+  document.getElementById("closeCountyInfo").hidden = false;
+  stats.node().hidden = false;
+  stats.node().scrollTop = 0;
+  highlightListItem(countyId);
+  highlightCountyBorder(countyId);
 }
 
 function hideShowSlider(event) {

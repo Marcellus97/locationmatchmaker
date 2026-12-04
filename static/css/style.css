@@ -1,9 +1,8 @@
 /* styles.css */
 .zoom‑ctrl {
   position: absolute;
-  /* bring it down about 120px so it hovers over the map */
-  top: 120px;
-  right: 400px;
+  top: 32px;
+  right: 32px;
   z-index: 12;
   display: flex;
   flex-direction: column;
@@ -32,23 +31,104 @@ body {
   font-family: Arial, sans-serif;
   display: flex;
   height: 100vh;
+  height: 100dvh;
 }
 
-/* Left slider section styling */
+/* Search sidebar */
 .left-section {
   width: 35%;
-  background-color: #f0f0f0;
-  padding: 20px;
-  box-shadow: 2px 0 5px rgba(0, 0, 0, 0.1);
+  min-width: 0;
+  overflow-y: auto;
+  background: #f8f9fa;
+  border-right: 1px solid #dee2e6;
+  padding: clamp(1rem, 2vw, 1.75rem);
+}
+
+.search-intro h1 {
+  margin: 0 0 .75rem;
+  font-size: clamp(1.45rem, 2.3vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -.035em;
+}
+
+.search-intro p {
+  color: #495057;
+  font-size: .9rem;
+  line-height: 1.55;
+}
+
+.search-intro .weight-guide {
+  padding: .65rem .8rem;
+  border-left: 3px solid #0d6efd;
+  border-radius: .25rem;
+  background: #eaf2ff;
+  color: #193d69;
+}
+
+.edit-features-button {
+  width: 100%;
+}
+
+#featuresContainer .slider-group {
+  margin-top: .75rem;
+  padding: .75rem;
+  border: 1px solid #dee2e6;
+  border-radius: .75rem;
+  background: #fff;
+}
+
+#featuresContainer .slider-container {
+  margin-bottom: 0;
+}
+
+#featuresContainer .slider-container + .slider-container {
+  margin-top: .5rem;
+}
+
+#featuresContainer input[type="range"] {
+  accent-color: #0d6efd;
+  vertical-align: middle;
 }
 
 /* Right content section */
 .right-section {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
   background-color: #ffffff;
   padding: 20px;
   position: relative;
-  /* For absolute positioning of county info box */
+}
+
+#choropleth {
+  display: block;
+  flex: 1;
+  width: 100%;
+  height: 0;
+}
+
+@media (max-width: 640px) {
+  body {
+    flex-direction: column;
+  }
+
+  .left-section {
+    width: 100%;
+    max-height: 32vh;
+    max-height: 32dvh;
+  }
+
+  .right-section {
+    padding: 12px;
+  }
+
+  .zoom‑ctrl {
+    top: 24px;
+    right: 24px;
+    flex-direction: row;
+  }
 }
 
 /* Slider containers */
@@ -93,40 +173,74 @@ input[type="range"] {
   box-shadow: 0 0 5px rgba(0, 0, 0, 0.2);
 }
 
-/* Highlighted list item */
-.top10Item {
-  padding: 8px 12px;
-  margin: 4px 0;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-  border-left: 0px solid transparent;
-}
-
-.top10Item:hover {
-  background-color: rgba(0, 123, 255, 0.05);
-}
-
-.top10Item.highlighted {
-  background-color: rgba(0, 86, 179, 0.1);
-  border-left: 4px solid #0056b3;
-  padding-left: 8px;
-  font-weight: bold;
-  transition: background-color 0.3s ease, border-left 0.3s ease;
-}
-
-/* Top 10 list styling */
+/* Ranked counties */
 #top10 {
-  margin-top: 20px;
-  padding: 15px;
-  background-color: #f9f9f9;
-  border-radius: 8px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  margin-top: 1.25rem;
+  overflow: hidden;
+  border: 1px solid #dee2e6;
+  border-radius: .75rem;
+  background: #fff;
+}
+
+#top10 h2 {
+  margin: 0;
+  padding: .75rem 1rem;
+  border-bottom: 1px solid #dee2e6;
+  background: #f8f9fa;
+  font-size: 1.1rem;
+  font-weight: 600;
 }
 
 #top10List {
-  list-style-type: none;
-  padding: 0;
+  list-style: none;
+  margin: 0;
+  padding: .25rem .5rem;
+}
+
+.top10Item + .top10Item {
+  border-top: 1px solid #edf0f2;
+}
+
+.top10Item button {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  width: 100%;
+  padding: .55rem .5rem;
+  border: 0;
+  border-radius: .4rem;
+  background: transparent;
+  color: #212529;
+  text-align: left;
+}
+
+.top10Item button:hover,
+.top10Item.highlighted button {
+  background: #eaf2ff;
+}
+
+.top10Item button:focus-visible {
+  outline: 2px solid #0d6efd;
+  outline-offset: -2px;
+}
+
+.result-rank {
+  display: grid;
+  place-items: center;
+  flex: 0 0 1.85rem;
+  height: 1.85rem;
+  border: 1px solid #cfe2ff;
+  border-radius: .4rem;
+  background: #f5f9ff;
+  color: #0056b3;
+  font-size: .85rem;
+  font-weight: 700;
+}
+
+.result-state {
+  display: block;
+  color: #5c636a;
+  font-size: .83rem;
 }
 
 .state-selected {
@@ -143,7 +257,7 @@ input[type="range"] {
 
 /* Smooth transition for county highlights */
 .county {
-  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  transition: fill .3s ease, stroke .3s ease;
   cursor: pointer;
 }
 
@@ -153,137 +267,102 @@ input[type="range"] {
   stroke-width: 1px;
 }
 
-/* pop‑out effect for counties */
-.county-zoom {
-  transform-box: fill-box;
-  /* respect each path’s bbox            */
-  transform-origin: center;
-  transform: scale(1.1);
-  /* ≈ 8 % bigger                        */
-  filter: drop-shadow(0 0 4px rgba(0, 0, 0, .30));
-  transition: transform .18s ease;
-}
-
-.county-top10 {
-  /* stroke: #28a745;
-  stroke-width: 2px;
-  fill: rgba(40, 167, 69, 0.2); */
-  transition: fill .3s ease, stroke .3s ease, stroke-width .3s ease;
-}
-
 .county-hover {
-  stroke: #007bff !important;
-  stroke-width: 6px !important;
-  fill: rgba(0, 123, 255, 0.25) !important;
-  filter: drop-shadow(0 0 3px rgba(0, 123, 255, 0.5));
-  transform-origin: center center;
-  z-index: 10 !important;
+  stroke: #007bff;
+  stroke-linejoin: round;
+  fill: rgba(0, 123, 255, 0.25);
 }
 
-/* County info box styling */
-/* .county-info-box {
-  position: absolute;
-  z-index: 100;
-  min-width: 240px;
-  max-width: 320px;
-  padding: 1rem 1.25rem .75rem;
-  border-radius: .75rem;
-  background: #ffffff;
-  box-shadow: 0 6px 16px rgba(0,0,0,0.15);
-  font-size: .9rem;
-  line-height: 1.35;
-  transform: translateY(0);
-  opacity: 1;
-  transition: transform 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease;
-  border: 1px solid rgba(0,0,0,0.1);
-} */
-
-/* draggable card tweaks */
 .county-info-box {
-  position: absolute;
-  z-index: 20;
-  min-width: 260px;
-  max-width: 340px;
-  max-height: 20vh;
-  /* ←  makes it scroll if content is long  */
-  overflow-y: auto;
-  /* ←  … scrollable                        */
-  padding: 1rem 1.25rem .75rem;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  order: 1;
+  height: min(34vh, 19rem);
+  height: min(34dvh, 19rem);
+  margin-top: 12px;
+  border: 1px solid #dee2e6;
   border-radius: .75rem;
-  background: #ffffff;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, .18);
+  background: #fff;
   font-size: .9rem;
-  line-height: 1.35;
-  user-select: none;
-  /* nicer while dragging                   */
 }
 
-.county-info-box.dragging {
-  opacity: .90;
-  /* slight feedback while moving           */
-  cursor: grabbing;
+.county-info-box [hidden] {
+  display: none;
 }
 
-/* .county-info-box h3 {
-  margin: 0 0 .5rem 0;
-  font-size: 1.05rem;
+.county-info-message {
+  margin: 0;
+  padding: .75rem 1rem;
+  color: #555;
+}
+
+.county-info-header {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .75rem 1rem;
+  border-bottom: 1px solid #dee2e6;
+  background: #f8f9fa;
+  border-radius: .75rem .75rem 0 0;
+}
+
+.county-info-header h2 {
+  margin: 0 auto 0 0;
+  font-size: 1.1rem;
   font-weight: 600;
-  color: #333;
-  border-bottom: 1px solid #eee;
-  padding-bottom: 8px;
-} */
+}
 
-.county-info-box h3 {
-  margin: 0 0 .3rem 0;
-  font-size: 1.05rem;
+.county-info-rank {
+  flex-shrink: 0;
+  color: #0056b3;
   font-weight: 600;
-  cursor: grab;
-  /* drag handle                            */
 }
 
-.county-info-box.hidden {
-  transform: translateY(10px);
-  opacity: 0;
+.county-info-header .btn-close {
+  flex-shrink: 0;
 }
 
+.county-info-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  align-content: start;
+  gap: 1rem;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: .75rem 1rem;
+}
+
+.county-info-stats h3 {
+  margin: 0 0 .5rem;
+  font-size: .9rem;
+  font-weight: 700;
+}
+
+.county-info-stats dl {
+  margin: 0;
+}
 
 .ci-row {
   display: flex;
   justify-content: space-between;
-  margin: .25rem 0;
-  padding: 4px 0;
-  border-bottom: 1px dotted #f0f0f0;
+  gap: .75rem;
+  margin-bottom: .35rem;
 }
 
 .ci-label {
   color: #555;
   font-weight: 500;
-  margin-right: .75rem;
+  overflow-wrap: anywhere;
 }
 
 .ci-value {
+  margin: 0;
+  color: #212529;
   font-weight: 600;
-  color: #333;
-}
-
-.ci-close {
-  position: absolute;
-  right: .6rem;
-  top: .6rem;
-  cursor: pointer;
-  font-size: 1.1rem;
-  line-height: 1;
-  color: #888;
-  transition: all 0.2s;
-  width: 22px;
-  height: 22px;
-  text-align: center;
-  border-radius: 50%;
-}
-
-.ci-close:hover {
-  color: #000;
-  background-color: #f0f0f0;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
 /* Choices.js styling */
@@ -312,49 +391,8 @@ input[type="range"] {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
-/* Results button */
 #resultsButton {
-  display: block;
   width: 100%;
-  padding: 10px 15px;
-  margin-top: 20px;
-  background-color: #0d6efd;
-  color: white;
-  border: none;
-  border-radius: 4px;
-  font-size: 16px;
-  font-weight: bold;
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-#resultsButton:hover {
-  background-color: #0b5ed7;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-}
-
-#resultsButton:active {
-  transform: translateY(0);
-  box-shadow: none;
-}
-
-/* Animation keyframes for pulsing effect */
-@keyframes pulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(0, 123, 255, 0.7);
-  }
-
-  70% {
-    box-shadow: 0 0 0 10px rgba(0, 123, 255, 0);
-  }
-
-  100% {
-    box-shadow: 0 0 0 0 rgba(0, 123, 255, 0);
-  }
-}
-
-/* Pulsing animation for newly displayed county info */
-.county-info-box.pulse {
-  animation: pulse 1.5s 1;
+  margin-top: .75rem;
+  font-weight: 600;
 }

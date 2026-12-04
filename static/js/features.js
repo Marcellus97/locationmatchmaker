@@ -49,18 +49,18 @@ export function feature(featureParameters) {
 
       // these should not have slider weights. Probably can change the input type...
       if (id === "numAdults" || id === "numChildren") {
-        return html;
+        return html + "</div>";
       }
 
       html += `
       <div class="slider-container">
-        <label for="${weightId}">weight</label>
+        <label for="${weightId}">Weight</label>
         <input
           class="d-inline featureWeightSlider"
           type="range"
           id="${weightId}"
           name="${weightId}"
-          min="1"
+          min="0"
           max="100"
           step="1"
           value="5"
@@ -69,7 +69,6 @@ export function feature(featureParameters) {
         />
         <span class="value-display" id="${weightValueId}">5</span>
       </div>
-      <hr />
     </div>
     `;
     return html;

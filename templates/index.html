@@ -35,20 +35,15 @@
     <script src="/static/js/main.js" type="module"></script>
   </head>
   <body>
-    <div class="left-section overflow-scroll">
-
-      <h1>Location MatchMaker</h1>
-      <p class="me-5">
-        Find the county the USA that is right for you! Start by adding features
-        on the left.
-        <br />
-        Adjust the preferred value, and the weight, or "importance" compared to
-        other features. Click Get Results to explore your dream counties on the
-        interactive map!
-      </p>
+    <aside class="left-section">
+      <header class="search-intro">
+        <h1>Location MatchMaker</h1>
+        <p>Choose <strong>Edit Features</strong> to add what matters to you. Set a preferred value and weight for each feature, then select <strong>Get Results</strong> to rank U.S. counties.</p>
+        <p class="weight-guide"><strong>Weight runs from 0 to 100.</strong> Use 0 for least important and 100 for most important.</p>
+      </header>
 
       <button
-        class="btn btn-secondary btn-light btn-outline-dark mb-4 w-100"
+        class="btn btn-outline-primary edit-features-button"
         type="button"
         data-bs-toggle="offcanvas"
         data-bs-target="#offcanvasRight"
@@ -56,7 +51,6 @@
       >
         Edit Features
       </button>
-      <hr />
 
       <div
         class="offcanvas offcanvas-end"
@@ -90,17 +84,16 @@
       <div id="featuresContainer"><!-- --></div>
 
       
-      <button class="btn btn-primary" id="resultsButton">Get results</button>
+      <button class="btn btn-primary" id="resultsButton">Get Results</button>
 
 
-      <hr>
       <div id="top10">
-        <h2>Top 10</h2>
+        <h2>Top 10 counties</h2>
         <ul id="top10List">
           <!-- -->
         </ul>
       </div>
-    </div>
+    </aside>
 
     <div class="right-section">
       <div
