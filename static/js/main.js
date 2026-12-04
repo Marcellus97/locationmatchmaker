@@ -12,6 +12,7 @@ let gMap;
 let mapZoom;
 let countyHighlight;
 let highlightedCounty;
+let cityMarkers;
 const countyInfoBox = document.getElementById("countyInfoBox");
 
 window.updateSliderValue = updateSliderValue;
@@ -123,7 +124,11 @@ function ready(values) {
   svg
     .call(mapZoom) // wheel / pinch / dbl‑click
     .on("dblclick.zoom", null); // disable dbl‑click to zoom
-  new ResizeObserver(updateCountyHighlightWidth).observe(svg.node());
+  new ResizeObserver(() => {
+    updateCountyHighlightWidth();
+    updateCityMarkers();
+  }).observe(svg.node());
+  loadCities();
   d3.select("#zoomIn").on("click", () =>
     svg.transition().call(mapZoom.scaleBy, 1.4)
   );
@@ -146,7 +151,69 @@ function ready(values) {
       return base / t.k;
     });
     updateCountyHighlightWidth();
+    updateCityMarkers();
   }
+}
+
+function loadCities() {
+  // Match the projection already applied to the U.S. Atlas county boundaries.
+  const project = d3.geoAlbersUsa().scale(1300).translate([487.5, 305]);
+  // Natural Earth 1:10m Populated Places, version 5.1.2, filtered to ADM0_A3 = USA.
+  d3.csv("/static/data/us-cities.csv", (row) => {
+    const coordinates = project([+row.longitude, +row.latitude]);
+    if (!coordinates) return null;
+    const [x, y] = coordinates;
+    return { name: row.name.replace(/\s+/g, " "), rank: +row.scale_rank, x, y };
+  }).then((cities) => {
+    cityMarkers = gMap.append("g")
+      .attr("class", "map-cities")
+      .attr("aria-hidden", "true")
+      .attr("pointer-events", "none")
+      .selectAll("g")
+      .data(cities)
+      .enter().append("g");
+
+    cityMarkers.append("circle").attr("r", 2);
+    cityMarkers.append("text").attr("x", 5).text((d) => d.name)
+      .each(function (d) {
+        d.labelWidth = this.getComputedTextLength();
+      });
+    updateCityMarkers();
+  }).catch((error) => console.warn("Could not load city markers", error));
+}
+
+const cityRanksByZoom = [[7, 8], [6, 7], [5, 6], [4, 4], [2, 3]];
+
+function updateCityMarkers() {
+  if (!cityMarkers) return;
+  const zoom = d3.zoomTransform(svg.node());
+  const matrix = gMap.node().getScreenCTM();
+  const scale = Math.hypot(matrix.a, matrix.b);
+  if (!scale) return;
+  const maxRank = cityRanksByZoom.find(([minZoom]) => zoom.k >= minZoom)?.[1] ?? 2;
+  const [minX, minY] = zoom.invert([0, 0]);
+  const [maxX, maxY] = zoom.invert([width, height]);
+  const visible = cityMarkers.attr("display", ({ rank, x, y }) => {
+    const inView = x >= minX && x <= maxX && y >= minY && y <= maxY;
+    return inView && rank <= maxRank ? null : "none";
+  }).filter(function () {
+    return !this.hasAttribute("display");
+  })
+    .attr("transform", (d) => `translate(${d.x},${d.y}) scale(${1 / scale})`);
+
+  // The CSV puts prominent places first so their labels win when space is tight.
+  const labels = [];
+  visible.select("text").attr("display", (d) => {
+    const left = d.x * scale + 3;
+    const right = left + d.labelWidth + 4;
+    const top = d.y * scale - 7;
+    const bottom = top + 14;
+    const overlaps = labels.some((label) => left < label.right && right > label.left
+      && top < label.bottom && bottom > label.top);
+    if (overlaps) return "none";
+    labels.push({ left, right, top, bottom });
+    return null;
+  });
 }
 
 function zoomToCounty(countyId) {

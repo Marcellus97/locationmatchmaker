@@ -273,6 +273,23 @@ input[type="range"] {
   fill: rgba(0, 123, 255, 0.25);
 }
 
+.map-cities circle {
+  fill: #334155;
+  stroke: #fff;
+  stroke-width: .75px;
+}
+
+.map-cities text {
+  fill: #334155;
+  stroke: #fff;
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  dominant-baseline: central;
+  font-size: 10px;
+  font-weight: 600;
+}
+
 .county-info-box {
   display: flex;
   flex-direction: column;
