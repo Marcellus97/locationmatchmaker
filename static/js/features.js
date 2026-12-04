@@ -68,6 +68,12 @@ export function initializePreferences(picker, container) {
       (option ?? picker.querySelector("summary")).focus();
     }
 
+    const endpoint = event.target.closest("[data-value-endpoint]");
+    if (endpoint) {
+      const input = document.getElementById(endpoint.dataset.valueFor);
+      input.value = input[endpoint.dataset.valueEndpoint];
+    }
+
     const preset = event.target.closest("[data-importance]");
     if (preset) {
       const input = preset.closest("fieldset").querySelector(".importance-input");
@@ -108,9 +114,15 @@ function preferenceCard({ id, name, min, max, step, dataFrameKey }) {
       <button type="button" class="btn-close" data-remove-feature="${id}" aria-label="Remove ${label}"></button>
     </div>
     <label for="${id}">${valueLabel}</label>
-    <input class="form-control form-control-sm" type="number" id="${id}" name="${dataFrameKey}"
-      min="${displayValue(min)}" max="${displayValue(max)}" step="${displayValue(step)}"
-      value="${displayValue(defaultValue)}" data-value-scale="${valueScale}" required>
+    <div class="input-group input-group-sm">
+      <input class="form-control" type="number" id="${id}" name="${dataFrameKey}"
+        min="${displayValue(min)}" max="${displayValue(max)}" step="${displayValue(step)}"
+        value="${displayValue(defaultValue)}" data-value-scale="${valueScale}" required>
+      <button class="btn btn-outline-secondary" type="button" data-value-for="${id}"
+        data-value-endpoint="min" aria-label="Set ${label} to minimum">Min</button>
+      <button class="btn btn-outline-secondary" type="button" data-value-for="${id}"
+        data-value-endpoint="max" aria-label="Set ${label} to maximum">Max</button>
+    </div>
     ${household ? "" : `
       <div class="importance-controls">
         <label for="${id}-weight">Importance</label>

@@ -1,0 +1,99 @@
+<div class="modal fade" id="dataGuide" tabindex="-1" aria-labelledby="dataGuideTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content data-guide">
+      <div class="modal-header">
+        <h2 class="modal-title" id="dataGuideTitle">Data sources &amp; definitions</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close data guide"></button>
+      </div>
+      <div class="modal-body">
+        <nav class="resource-links" aria-label="Data guide sections">
+          <a href="#dataSources">Dataset sources</a>
+          <a href="#mapSources">Map sources</a>
+          <a href="#dataAppendix">Appendix</a>
+          <a href="/static/locationmatchmakerpaper.pdf" target="_blank" rel="noopener">Read the Paper</a>
+        </nav>
+
+        <section aria-labelledby="dataSources">
+          <h3 id="dataSources">Dataset sources</h3>
+          <dl class="data-sources">
+            <dt><a href="https://hazards.fema.gov/nri/dataresources" target="_blank" rel="noopener">FEMA National Risk Index [2]</a></dt>
+            <dd>County population, natural hazard risk, and community resilience.</dd>
+
+            <dt><a href="https://www.countyhealthrankings.org/health-data/methodology-and-sources/data-documentation" target="_blank" rel="noopener">County Health Rankings &amp; Roadmaps, 2024 release [25]</a></dt>
+            <dd>Exercise and park access, food environment, primary care, air quality, broadband, life expectancy, traffic, and homeownership.</dd>
+
+            <dt><a href="https://www.epa.gov/smartgrowth/smart-location-mapping#SLD" target="_blank" rel="noopener">EPA Smart Location Database [3]</a></dt>
+            <dd>National Walkability Index scores.</dd>
+
+            <dt><a href="https://www.ncei.noaa.gov/access/monitoring/climate-at-a-glance/county/mapping" target="_blank" rel="noopener">NOAA Climate at a Glance, County Mapping [10]</a></dt>
+            <dd>Average, maximum, and minimum temperature and precipitation.</dd>
+
+            <dt><a href="https://data.ers.usda.gov/reports.aspx?ID=4038" target="_blank" rel="noopener">USDA county unemployment data [19]</a></dt>
+            <dd>County unemployment rates.</dd>
+
+            <dt><a href="https://www.epi.org/resources/budget/" target="_blank" rel="noopener">Economic Policy Institute Family Budget Calculator</a></dt>
+            <dd>Monthly estimates for housing, food, childcare, healthcare, transportation, taxes, and other essentials by household size.</dd>
+
+            <dt><a href="https://www.kaggle.com/datasets/mikejohnsonjr/united-states-crime-rates-by-county/data" target="_blank" rel="noopener">United States crime rates by county [12]</a></dt>
+            <dd>Reported crime rates per 100,000 people.</dd>
+
+            <dt><a href="https://www.redfin.com/news/data-center/" target="_blank" rel="noopener">Redfin Housing Market Data [24]</a></dt>
+            <dd>Sale and list prices, price per square foot, sales, new listings, inventory, months of supply, and time on market.</dd>
+
+            <dt><a href="https://transition.fcc.gov/oet/info/maps/census/fips/fips.txt" target="_blank" rel="noopener">FCC state and county FIPS codes [7]</a></dt>
+            <dd>State and county codes and names used to join records.</dd>
+          </dl>
+        </section>
+
+        <section aria-labelledby="mapSources">
+          <h3 id="mapSources">Map sources</h3>
+          <dl class="data-sources">
+            <dt><a href="https://www.naturalearthdata.com/downloads/10m-cultural-vectors/" target="_blank" rel="noopener">Natural Earth 1:10m Cultural Vectors</a></dt>
+            <dd>The Populated Places dataset supplies coordinates and labels for the city markers.</dd>
+
+            <dt><a href="https://github.com/topojson/us-atlas" target="_blank" rel="noopener">U.S. Atlas TopoJSON</a></dt>
+            <dd>County and state boundaries on the map.</dd>
+          </dl>
+        </section>
+
+        <section aria-labelledby="dataAppendix">
+          <h3 id="dataAppendix">Appendix · Field definitions</h3>
+          <table class="table table-sm data-definitions">
+            <thead><tr><th scope="col">Field</th><th scope="col">What it measures</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Population</th><td>Total county population.</td></tr>
+              <tr><th scope="row">Disaster risk score</th><td>Relative FEMA risk score based on estimated annual losses from natural hazards, adjusted for social vulnerability and community resilience.</td></tr>
+              <tr><th scope="row">Disaster risk value</th><td>The adjusted annual natural-hazard risk estimate expressed in dollars.</td></tr>
+              <tr><th scope="row">Access to exercise opportunities</th><td>Share of residents with adequate access to places for physical activity.</td></tr>
+              <tr><th scope="row">Food environment index</th><td>Rating of local conditions for healthy eating from 0 (worst) to 10 (best).</td></tr>
+              <tr><th scope="row">Primary care physicians</th><td>Physician supply relative to population, displayed per 100,000 residents.</td></tr>
+              <tr><th scope="row">Fine particulate matter</th><td>Average daily concentration of fine particulate matter in micrograms per cubic meter (µg/m³).</td></tr>
+              <tr><th scope="row">Broadband access</th><td>Share of households with a broadband internet connection.</td></tr>
+              <tr><th scope="row">Life expectancy</th><td>Average number of years residents are expected to live.</td></tr>
+              <tr><th scope="row">Traffic volume</th><td>Average traffic volume per meter of major roadway.</td></tr>
+              <tr><th scope="row">Homeownership</th><td>Share of occupied housing units that are owner-occupied.</td></tr>
+              <tr><th scope="row">Access to parks</th><td>Share of residents who live within half a mile of a park.</td></tr>
+              <tr><th scope="row">Walkability index (NatWalkInd)</th><td>A measure of how walkable an area is based on street connectivity, transit access, and land-use diversity.</td></tr>
+              <tr><th scope="row">Average temperature</th><td>Mean temperature over a 12-month period, in degrees Fahrenheit.</td></tr>
+              <tr><th scope="row">Maximum temperature</th><td>The average of daily high temperatures over a 12-month period, in degrees Fahrenheit.</td></tr>
+              <tr><th scope="row">Minimum temperature</th><td>The average of daily low temperatures over a 12-month period, in degrees Fahrenheit.</td></tr>
+              <tr><th scope="row">Precipitation</th><td>Total precipitation over a 12-month period, in inches.</td></tr>
+              <tr><th scope="row">Unemployment rate</th><td>Share of the labor force that is unemployed.</td></tr>
+              <tr><th scope="row">Cost of living</th><td>Estimated monthly expenses for a household, including food, childcare, healthcare, transportation, taxes, housing, and other essentials.</td></tr>
+              <tr><th scope="row">Crime rate</th><td>Reported crimes per 100,000 residents.</td></tr>
+              <tr><th scope="row">Median sale price</th><td>Middle price among homes sold.</td></tr>
+              <tr><th scope="row">Median list price</th><td>Middle asking price among homes listed for sale.</td></tr>
+              <tr><th scope="row">Median price per sq. ft.</th><td>Middle home price per square foot.</td></tr>
+              <tr><th scope="row">Homes sold</th><td>Number of home sales over a year.</td></tr>
+              <tr><th scope="row">New listings</th><td>Number of homes newly listed for sale over a year.</td></tr>
+              <tr><th scope="row">Inventory</th><td>Number of homes available for sale.</td></tr>
+              <tr><th scope="row">Months of supply</th><td>Time it would take to sell the current inventory at the current sales pace.</td></tr>
+              <tr><th scope="row">Median time on market</th><td>Middle time a home spends on the market, in months.</td></tr>
+              <tr><th scope="row">County FIPS code</th><td>Five-digit identifier combining the state and county codes.</td></tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>

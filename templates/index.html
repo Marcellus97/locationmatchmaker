@@ -28,8 +28,15 @@
     <aside class="left-section">
       <div class="sidebar-heading">
         <header class="search-intro">
-          <h1>Location MatchMaker</h1>
-          <p>Find and compare U.S. counties.</p>
+          <div class="brand-header">
+            <h1>Location MatchMaker</h1>
+            <p>Find and compare U.S. counties.</p>
+          </div>
+          <div class="resource-links align-items-center">
+            <a class="primary-resource-link" href="#preferencesGuide" data-bs-toggle="modal">How it works</a>
+            <a href="/static/locationmatchmakerpaper.pdf" target="_blank" rel="noopener">Read the Paper</a>
+            <button type="button" class="data-guide-trigger" data-bs-toggle="modal" data-bs-target="#dataGuide">Data sources &amp; definitions</button>
+          </div>
         </header>
 
         <div class="county-modes" role="group" aria-label="Map mode">
@@ -43,7 +50,7 @@
           <section class="preference-section" aria-labelledby="featuresHeading">
             <h2 id="featuresHeading">Add preferences</h2>
             <div id="featurePicker"></div>
-            <p id="importanceHelp" class="preference-help">Set a target value, then choose how much it counts. Importance runs from 0 (least) to 100 (most).</p>
+            <p id="importanceHelp" class="preference-help">Your target is the number you want to get close to. Importance tells us how much it counts, from 0 (least) to 100 (most).</p>
             <div id="featuresContainer"></div>
           </section>
 
@@ -96,6 +103,26 @@
       </div>
 
 
+    </div>
+    {% include 'data_guide.html' %}
+    <div class="modal fade" id="preferencesGuide" tabindex="-1" aria-labelledby="preferencesGuideTitle" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-scrollable">
+        <div class="modal-content data-guide">
+          <div class="modal-header">
+            <h2 class="modal-title" id="preferencesGuideTitle">How it works</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close preferences guide"></button>
+          </div>
+          <div class="modal-body">
+            <p>Your <strong>target</strong> is the number you want to get close to. If you enter <strong>$1,500</strong> for monthly housing, the app looks for costs near $1,500. A place that costs much less can rank lower than one that costs close to your target.</p>
+            <p class="mb-0">Want to <strong>favor cheaper housing</strong>? Set the target to <strong>$250</strong>, the lowest you can enter, and give housing high <strong>importance</strong>. That tells the app to give more weight to costs close to $250 than to things you give a lower importance, like weather.</p>
+            <section aria-labelledby="compareGuideHeading">
+              <h3 id="compareGuideHeading">How to compare counties</h3>
+              <p>Switch to <strong>Explore counties</strong> and click a county on the map. Choose <strong>Add to comparison</strong> in its details. You can add up to three counties.</p>
+              <p class="mb-0">Once you’ve added at least two, choose <strong>Show comparison</strong> to see their data side by side. Use the <strong>×</strong> next to a county’s name to remove it.</p>
+            </section>
+          </div>
+        </div>
+      </div>
     </div>
   </body>
 </html>

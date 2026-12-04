@@ -92,19 +92,106 @@ body {
   border-top: 1px solid #dee2e6;
 }
 
-.search-intro h1 {
-  margin: 0 0 .4rem;
+.brand-header {
+  padding: .85rem 1rem;
+  border: 1px solid #c7d5df;
+  border-radius: .65rem;
+  background: #e3ebf1;
+  color: #30465a;
+}
+
+.brand-header h1 {
+  margin: 0 0 .3rem;
   font-size: clamp(1.45rem, 2.3vw, 2rem);
   font-weight: 700;
   letter-spacing: -.035em;
 }
 
-.search-intro p,
 .preference-help {
   margin: 0;
   color: #495057;
   font-size: .85rem;
   line-height: 1.5;
+}
+
+.brand-header p {
+  margin: 0;
+  color: #506477;
+  font-size: .9rem;
+  line-height: 1.35;
+}
+
+.resource-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .9rem;
+  margin-top: .35rem;
+  font-size: .82rem;
+}
+
+.search-intro .resource-links {
+  margin-top: 0;
+  padding-block: .65rem;
+}
+
+.primary-resource-link {
+  color: #084c9e;
+  font-weight: 700;
+  text-underline-offset: .15em;
+}
+
+.data-guide-trigger {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #0d6efd;
+  text-decoration: underline;
+}
+
+.data-guide-trigger:hover {
+  color: #0a58ca;
+}
+
+.data-guide .modal-header {
+  background: #f8f9fa;
+}
+
+.data-guide .modal-title {
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+
+.data-guide .modal-body {
+  padding: 1.25rem;
+}
+
+.data-guide .modal-body > * + * {
+  margin-top: 1.5rem;
+}
+
+.data-guide h3 {
+  margin: 0 0 .75rem;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.data-sources,
+.data-definitions {
+  font-size: .88rem;
+}
+
+.data-sources dd {
+  color: #495057;
+  margin-bottom: 1rem;
+}
+
+.data-sources dd:last-child {
+  margin-bottom: 0;
+}
+
+.data-definitions th {
+  width: 34%;
+  font-weight: 600;
 }
 
 .preference-section {
